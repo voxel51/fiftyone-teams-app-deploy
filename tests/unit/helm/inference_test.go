@@ -223,6 +223,8 @@ func (s *inferenceTemplateTest) TestSettings() {
 		"secretEnv.MONGO_URI.secretName": "mongo",
 		"secretEnv.MONGO_URI.secretKey":  "uri",
 		"resources.limits.memory":        "1Gi",
+		"resources.requests.cpu":         "50m",
+		"resources.requests.memory":      "1Gi",
 	}), "templates/deployment.yaml")
 	spec := deployment.Spec.Template.Spec
 	container := spec.Containers[0]
@@ -245,6 +247,8 @@ func (s *inferenceTemplateTest) TestSettings() {
 	s.Equal("mongo", env["MONGO_URI"].ValueFrom.SecretKeyRef.Name)
 	s.Equal("uri", env["MONGO_URI"].ValueFrom.SecretKeyRef.Key)
 	s.Equal(resource.MustParse("1Gi"), container.Resources.Limits[corev1.ResourceMemory])
+	s.Equal(resource.MustParse("50m"), container.Resources.Requests[corev1.ResourceCPU])
+	s.Equal(resource.MustParse("1Gi"), container.Resources.Requests[corev1.ResourceMemory])
 }
 
 func (s *inferenceTemplateTest) TestNoLabelerWithoutAnLlm() {
@@ -325,12 +329,19 @@ func (s *inferenceTemplateTest) TestLabelerSettings() {
 		"labeler.env.LABELER_MAX_IN_FLIGHT_TESTS": "2",
 		"labeler.env.LABELER_FETCH_ALLOWED_HOSTS": `["minio.internal"]`,
 		"labeler.resources.limits.memory":         "4Gi",
+		"labeler.resources.requests.cpu":          "1",
+		"labeler.resources.requests.memory":       "4Gi",
 	}), "templates/labeler-deployment.yaml")
 	container := deployment.Spec.Template.Spec.Containers[0]
 	env := envOf(container)
 
 	s.Equal("registry.example/labeler:v1", container.Image)
 	s.Equal("inference-shared", env["FIFTYONE_INFERENCE_TOKEN"].ValueFrom.SecretKeyRef.Name)
+	// The chart can't see a token in an existing Secret, so a change to it
+	// restarts nothing
+	s.Empty(deployment.Spec.Template.Annotations)
+	s.Equal(resource.MustParse("1"), container.Resources.Requests[corev1.ResourceCPU])
+	s.Equal(resource.MustParse("4Gi"), container.Resources.Requests[corev1.ResourceMemory])
 	s.Equal("2", env["LABELER_MAX_IN_FLIGHT_TESTS"].Value)
 	s.Equal(`["minio.internal"]`, env["LABELER_FETCH_ALLOWED_HOSTS"].Value)
 	s.Equal(resource.MustParse("4Gi"), container.Resources.Limits[corev1.ResourceMemory])
@@ -735,6 +746,26 @@ func (s *inferenceTemplateTest) TestModelServersByDns() {
 		}
 		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: values}, s.chartPath, s.releaseName, []string{"templates/deployment.yaml"})
 		s.ErrorContains(err, "modelServer: set one of urls, endpointsSecret or dns")
+	}
+}
+
+// With the model server backend off, its box sources render nothing
+func (s *inferenceTemplateTest) TestModelServerSourcesNeedTheBackend() {
+	for name, values := range map[string]map[string]string{
+		"dns":             {"modelServer.dns": "true"},
+		"endpointsSecret": {"modelServer.endpointsSecret": "gateway-endpoints"},
+		"tokenSecret":     {"modelServer.tokenSecret": "gateway-token"},
+	} {
+		values["modelServer.enabled"] = "false"
+		spec := s.deployment(withToken(values), "templates/deployment.yaml").Spec.Template.Spec
+		env := envOf(spec.Containers[0])
+
+		s.Equal("[]", strings.TrimSpace(env["BACKENDS"].Value), name)
+		s.NotContains(env, "ENDPOINTS_DNS", name)
+		s.NotContains(env, "ENDPOINTS_FILE", name)
+		s.NotContains(env, "MODEL_SERVER_TOKEN", name)
+		s.Len(spec.Volumes, 1, name)
+		s.Len(spec.Containers[0].VolumeMounts, 1, name)
 	}
 }
 
