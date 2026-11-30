@@ -110,6 +110,8 @@ func TestHelmInference(t *testing.T) {
 		helm.Install(t, options, inferenceChart, release.name)
 	}
 
+	defer logPods(t, kubectlOptions, "app.kubernetes.io/name=fiftyone-model-server")
+
 	// The image is large and the box downloads its weights before it is ready
 	k8s.WaitUntilPodAvailable(t, kubectlOptions, modelServerRelease+"-0", 90, 10*time.Second)
 	for _, release := range releases {
@@ -119,19 +121,54 @@ func TestHelmInference(t *testing.T) {
 
 	for _, release := range releases {
 		t.Run(release.name, func(t *testing.T) {
-			tunnel := k8s.NewTunnel(kubectlOptions, k8s.ResourceTypeService, release.name, 0, 8080)
-			defer tunnel.Close()
-			tunnel.ForwardPort(t)
-
-			inferenceapi.CheckService(t, fmt.Sprintf("http://%s", tunnel.Endpoint()), orgID)
+			defer logPods(t, kubectlOptions, "app.kubernetes.io/name=fiftyone-inference,app.kubernetes.io/instance="+release.name)
+			inferenceapi.CheckService(t, forward(t, kubectlOptions, release.name), orgID)
 		})
 	}
 
 	t.Run("inference-labeler", func(t *testing.T) {
-		tunnel := k8s.NewTunnel(kubectlOptions, k8s.ResourceTypeService, "inference-labeler", 0, 8080)
-		defer tunnel.Close()
-		tunnel.ForwardPort(t)
-
-		inferenceapi.CheckLabeler(t, fmt.Sprintf("http://%s", tunnel.Endpoint()))
+		defer logPods(t, kubectlOptions, "app.kubernetes.io/name=fiftyone-agentic-labeler")
+		inferenceapi.CheckLabeler(t, forward(t, kubectlOptions, "inference-labeler"))
 	})
+}
+
+// forward opens a port-forward to port 8080 of a Service. The endpoint opens
+// a new one when a check reconnects, and the test's cleanup closes the last.
+func forward(t *testing.T, options *k8s.KubectlOptions, service string) *inferenceapi.Endpoint {
+	t.Helper()
+
+	tunnel := k8s.NewTunnel(options, k8s.ResourceTypeService, service, 0, 8080)
+	tunnel.ForwardPort(t)
+	endpoint := &inferenceapi.Endpoint{URL: fmt.Sprintf("http://%s", tunnel.Endpoint())}
+	endpoint.Reconnect = func() string {
+		tunnel.Close()
+		tunnel = k8s.NewTunnel(options, k8s.ResourceTypeService, service, 0, 8080)
+		// The pod may still be restarting, so a failure here leaves the next
+		// poll to reconnect again
+		if err := tunnel.ForwardPortE(t); err != nil {
+			t.Logf("port-forward to %s: %v", service, err)
+		}
+		return fmt.Sprintf("http://%s", tunnel.Endpoint())
+	}
+	t.Cleanup(func() { tunnel.Close() })
+	return endpoint
+}
+
+// logPods logs the pods that match a selector when the test fails: their
+// restarts, their events, and the logs of their current and previous
+// containers.
+func logPods(t *testing.T, options *k8s.KubectlOptions, selector string) {
+	if !t.Failed() {
+		return
+	}
+	for _, args := range [][]string{
+		{"get", "pods", "--selector", selector, "--output", "wide"},
+		{"describe", "pods", "--selector", selector},
+		{"logs", "--selector", selector, "--all-containers", "--prefix", "--tail", "200"},
+		{"logs", "--selector", selector, "--all-containers", "--prefix", "--tail", "200", "--previous"},
+	} {
+		if _, err := k8s.RunKubectlAndGetOutputE(t, options, args...); err != nil {
+			t.Logf("kubectl %s: %v", strings.Join(args, " "), err)
+		}
+	}
 }

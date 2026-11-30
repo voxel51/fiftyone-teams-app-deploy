@@ -63,12 +63,42 @@ func LicenseOrgID(t *testing.T, path string) string {
 	return ""
 }
 
+// Endpoint is where the checks reach a service. Reconnect, when set, opens a
+// new connection, such as a new port-forward, and returns its base URL. The
+// polling checks call it after a call fails to connect, since a port-forward
+// stops listening once its stream to the pod breaks.
+type Endpoint struct {
+	URL       string
+	Reconnect func() string
+}
+
 type response struct {
 	status int
 	body   string
 }
 
 func call(t *testing.T, method string, url string, headers map[string]string, body any) response {
+	t.Helper()
+
+	answer, err := try(t, method, url, headers, body)
+	require.NoError(t, err, "%s %s", method, url)
+	return answer
+}
+
+// poll calls path on the endpoint once. After a failed call, it reconnects
+// the endpoint, so the next poll uses the new connection.
+func (e *Endpoint) poll(t *testing.T, method string, path string, headers map[string]string, body any) (response, error) {
+	t.Helper()
+
+	answer, err := try(t, method, e.URL+path, headers, body)
+	if err != nil && e.Reconnect != nil {
+		t.Logf("%s %s failed, so reconnecting: %v", method, e.URL+path, err)
+		e.URL = strings.TrimSuffix(e.Reconnect(), "/")
+	}
+	return answer, err
+}
+
+func try(t *testing.T, method string, url string, headers map[string]string, body any) (response, error) {
 	t.Helper()
 
 	var reader io.Reader
@@ -88,11 +118,15 @@ func call(t *testing.T, method string, url string, headers map[string]string, bo
 
 	client := &http.Client{Timeout: requestTimeout}
 	result, err := client.Do(request)
-	require.NoError(t, err, "%s %s", method, url)
+	if err != nil {
+		return response{}, err
+	}
 	defer result.Body.Close()
 	content, err := io.ReadAll(result.Body)
-	require.NoError(t, err)
-	return response{status: result.StatusCode, body: string(content)}
+	if err != nil {
+		return response{}, err
+	}
+	return response{status: result.StatusCode, body: string(content)}, nil
 }
 
 func caller(token string, tenant string) map[string]string {
@@ -115,12 +149,13 @@ type model struct {
 	SupportsTxt bool     `json:"supportsText"`
 }
 
-// CheckService checks an inference service at baseURL, such as
+// CheckService checks an inference service at an endpoint, such as
 // http://127.0.0.1:8080: its probes, the shared token, the license of each
 // org, and an embedding the model servers compute.
-func CheckService(t *testing.T, baseURL string, orgID string) {
+func CheckService(t *testing.T, endpoint *Endpoint, orgID string) {
 	t.Helper()
-	baseURL = strings.TrimSuffix(baseURL, "/")
+	endpoint.URL = strings.TrimSuffix(endpoint.URL, "/")
+	baseURL := endpoint.URL
 	listModels := baseURL + "/models/list"
 
 	probe := call(t, http.MethodGet, baseURL+"/healthz", nil, nil)
@@ -147,18 +182,22 @@ func CheckService(t *testing.T, baseURL string, orgID string) {
 	// model appears once the service has reached a box
 	var listed []model
 	var found *model
+	var lastErr error
 	deadline := time.Now().Add(catalogWait)
 	for {
-		answer := call(t, http.MethodPost, listModels, caller(SharedToken, orgID), map[string]any{"task": "embedding"})
-		require.Equal(t, http.StatusOK, answer.status, "/models/list: %s", answer.body)
-		var page struct {
-			Models []model `json:"models"`
-		}
-		require.NoError(t, json.Unmarshal([]byte(answer.body), &page), answer.body)
-		listed = page.Models
-		for i := range listed {
-			if listed[i].ID == EmbeddingModel && listed[i].Available {
-				found = &listed[i]
+		answer, err := endpoint.poll(t, http.MethodPost, "/models/list", caller(SharedToken, orgID), map[string]any{"task": "embedding"})
+		lastErr = err
+		if err == nil {
+			require.Equal(t, http.StatusOK, answer.status, "/models/list: %s", answer.body)
+			var page struct {
+				Models []model `json:"models"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(answer.body), &page), answer.body)
+			listed = page.Models
+			for i := range listed {
+				if listed[i].ID == EmbeddingModel && listed[i].Available {
+					found = &listed[i]
+				}
 			}
 		}
 		if found != nil || time.Now().After(deadline) {
@@ -166,13 +205,14 @@ func CheckService(t *testing.T, baseURL string, orgID string) {
 		}
 		time.Sleep(catalogRetryDelay)
 	}
+	require.NoError(t, lastErr, "POST %s/models/list", endpoint.URL)
 	require.NotNil(t, found, "%s is not available in the catalog: %s", EmbeddingModel, describe(listed))
 	require.Equal(t, "model-server", found.Backend)
 	require.Contains(t, found.Tasks, "embedding")
 	require.True(t, found.SupportsTxt, "%s does not embed text", EmbeddingModel)
 
 	// A call the inference service routes to a model server and back
-	answer := call(t, http.MethodPost, baseURL+"/embed/text", caller(SharedToken, orgID), map[string]any{
+	answer := call(t, http.MethodPost, endpoint.URL+"/embed/text", caller(SharedToken, orgID), map[string]any{
 		"modelId": EmbeddingModel,
 		"texts":   []string{"a photo of a cat"},
 	})
@@ -193,23 +233,25 @@ func CheckService(t *testing.T, baseURL string, orgID string) {
 	require.Len(t, embedded.Embeddings[0].Values, embedded.Dimensions)
 }
 
-// CheckLabeler checks the shared agentic labeler at baseURL: it answers its
-// probes once it has warmed up, which needs no reachable LLM.
-func CheckLabeler(t *testing.T, baseURL string) {
+// CheckLabeler checks the shared agentic labeler at an endpoint: it answers
+// its probes once it has warmed up, which needs no reachable LLM.
+func CheckLabeler(t *testing.T, endpoint *Endpoint) {
 	t.Helper()
-	baseURL = strings.TrimSuffix(baseURL, "/")
+	endpoint.URL = strings.TrimSuffix(endpoint.URL, "/")
 
-	answer := call(t, http.MethodGet, baseURL+"/healthz", nil, nil)
+	answer := call(t, http.MethodGet, endpoint.URL+"/healthz", nil, nil)
 	require.Equal(t, http.StatusOK, answer.status, "labeler /healthz: %s", answer.body)
 
+	var err error
 	deadline := time.Now().Add(catalogWait)
 	for {
-		answer = call(t, http.MethodGet, baseURL+"/readyz", nil, nil)
-		if answer.status == http.StatusOK || time.Now().After(deadline) {
+		answer, err = endpoint.poll(t, http.MethodGet, "/readyz", nil, nil)
+		if (err == nil && answer.status == http.StatusOK) || time.Now().After(deadline) {
 			break
 		}
 		time.Sleep(catalogRetryDelay)
 	}
+	require.NoError(t, err, "labeler GET %s/readyz", endpoint.URL)
 	require.Equal(t, http.StatusOK, answer.status, "labeler /readyz: %s", answer.body)
 	require.JSONEq(t, `{"ready": true}`, answer.body)
 }

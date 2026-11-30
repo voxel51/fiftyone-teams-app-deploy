@@ -60,8 +60,8 @@ func TestDockerComposeInferenceUp(t *testing.T) {
 		docker.RunDockerCompose(t, dockerOptions, append(files, "up", "--detach", "model-server", "inference", "inference-labeler")...)
 		inferenceapi.WaitReady(t, modelServerReady, 15*time.Minute)
 
-		inferenceapi.CheckService(t, inferenceURL, orgID)
-		inferenceapi.CheckLabeler(t, labelerURL)
+		inferenceapi.CheckService(t, &inferenceapi.Endpoint{URL: inferenceURL}, orgID)
+		inferenceapi.CheckLabeler(t, &inferenceapi.Endpoint{URL: labelerURL})
 	})
 
 	// With it, the model server checks it, and the inference service sends it.
@@ -71,6 +71,6 @@ func TestDockerComposeInferenceUp(t *testing.T) {
 		docker.RunDockerCompose(t, dockerOptions, append(files, "up", "--detach", "model-server", "inference")...)
 		inferenceapi.WaitReady(t, modelServerReady, 15*time.Minute)
 
-		inferenceapi.CheckService(t, inferenceURL, orgID)
+		inferenceapi.CheckService(t, &inferenceapi.Endpoint{URL: inferenceURL}, orgID)
 	})
 }
