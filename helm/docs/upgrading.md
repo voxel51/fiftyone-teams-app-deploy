@@ -19,6 +19,7 @@
 - [Upgrading From Previous Versions](#upgrading-from-previous-versions)
   - [A Note On Database Migrations](#a-note-on-database-migrations)
   - [From FiftyOne Enterprise Version 2.0.0 or Higher](#from-fiftyone-enterprise-version-200-or-higher)
+    - [FiftyOne Enterprise v2.28+ Inference Service](#fiftyone-enterprise-v228-inference-service)
     - [FiftyOne Enterprise v2.26+ Legacy Authentication Mode Removed](#fiftyone-enterprise-v226-legacy-authentication-mode-removed)
     - [FiftyOne Enterprise v2.26+ Invitations and Service Accounts](#fiftyone-enterprise-v226-invitations-and-service-accounts)
     - [FiftyOne Enterprise v2.25+ Activity Core](#fiftyone-enterprise-v225-activity-core)
@@ -122,6 +123,54 @@ quickstart  0.21.2
    ```
 
 <!-- bump-version: off -->
+
+#### FiftyOne Enterprise v2.28+ Inference Service
+
+FiftyOne Enterprise v2.28.0 can send its model calls to an inference service.
+These calls include SAM2 segmentation, embeddings and the agentic labeler.
+Two new charts provide the service and its model servers:
+[fiftyone-inference](../fiftyone-inference/README.md)
+and [fiftyone-model-server](../fiftyone-model-server/README.md).
+The inference service is optional.
+If you don't set `inference.url`,
+FiftyOne Enterprise works as before.
+
+To move an existing deployment to the inference service:
+
+1. In `Settings -> Services`, stop the `annotation-ai` service.
+   With an LLM, also stop the `agentic-labeler` service.
+   A labeler service left running takes labeler runs.
+1. Install the fiftyone-model-server chart,
+   then the fiftyone-inference chart.
+   Their images are private, like the FiftyOne Enterprise images,
+   so set each chart's `imagePullSecrets`.
+   Ask your Voxel51 support team for the model server image.
+1. In this chart, set the `inference` values.
+   - With an LLM,
+     also add the `agentic-labeler` job template
+     and turn off `serviceOrchestrators`.
+     The [fiftyone-inference](../fiftyone-inference/README.md) README
+     shows how.
+   - Without an LLM, keep the service orchestrators.
+     The agentic labeler still runs on them.
+1. With an LLM, after the upgrade,
+   check that `agentic-labeler` appears in `Settings -> Orchestrators`.
+   The chart registers it in a post-upgrade hook,
+   and Argo CD runs that hook only after a healthy sync.
+1. If you turned off the service orchestrators,
+   delete `cpuServiceOrc` and `gpuServiceOrc`
+   in `Settings -> Orchestrators`.
+   While they stay registered,
+   you can't delete the runs of the stopped services.
+   Don't start those services again,
+   because they have no orchestrator left.
+
+To upgrade the fiftyone-model-server and fiftyone-inference releases,
+use `--reset-then-reuse-values` (Helm 3.14 or later),
+not `--reuse-values`.
+`--reuse-values` keeps your values
+but drops the defaults that a new chart version adds,
+so the upgrade fails to render.
 
 #### FiftyOne Enterprise v2.26+ Legacy Authentication Mode Removed
 
