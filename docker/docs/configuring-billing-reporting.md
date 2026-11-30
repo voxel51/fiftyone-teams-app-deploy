@@ -65,7 +65,8 @@ docker compose \
   up -d
 ```
 
-If you leave out the `-f` files,
-Docker Compose loads only `compose.yaml` and `compose.override.yaml`.
-On a deployment with plugins,
-that recreates `teams-api` without its plugin settings.
+Always pass every `-f` file you deployed with, and no others.
+If you leave one out, Docker Compose recreates services without its settings
+(for example, `teams-api` without its plugin settings),
+and can stop that file's services.
+If you add one you don't use, Docker Compose creates its services.
