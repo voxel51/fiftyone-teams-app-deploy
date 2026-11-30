@@ -64,6 +64,11 @@ func TestHelmInference(t *testing.T) {
 			"image.tag":        inferenceapi.ModelServerTag,
 			"preload[0]":       inferenceapi.EmbeddingModel,
 			"token.value":      inferenceapi.ModelServerToken,
+			// The inference service waits 1.5 seconds for a box's GET /models
+			// and lists none of its models without an answer. Autopilot's
+			// default CPU is too little to answer that fast under load.
+			"resources.requests.cpu":    "2",
+			"resources.requests.memory": "4Gi",
 		},
 	}
 	defer helm.Delete(t, modelServerOptions, modelServerRelease, true)
