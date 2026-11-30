@@ -56,29 +56,33 @@ operator must be enabled for the caller as it is in the app.
 
 ## Storage
 
-Without a storage root, the storage routes answer `422` and the SDK can only
-register media that is already in a bucket the deployment reads. To let
-clients upload, set the root and the credentials the service signs with:
+`voxel51-api` signs for storage with the cloud credentials your organization
+saved in the app (Settings > Cloud storage credentials). It reads them from
+the database and decrypts them with the deployment's encryption key, as the
+other services do. There is no separate credential to create for it, and the
+SDK and the CLI never receive these credentials: they get URLs signed for
+one object each.
 
-```yaml
-voxel51ApiSettings:
-  env:
-    V51_STORAGE_MANAGED_ROOT: s3://my-bucket/voxel51
-    V51_STORAGE_S3_REGION: us-east-1
-  secretEnv:
-    V51_STORAGE_S3_ACCESS_KEY_ID:
-      secretName: voxel51-api-storage
-      secretKey: accessKeyId
-    V51_STORAGE_S3_SECRET_ACCESS_KEY:
-      secretName: voxel51-api-storage
-      secretKey: secretAccessKey
-```
+- A credential for named buckets gives access to those buckets. A
+  credential without buckets is the provider's default.
+- Credentials scoped to a group or a user apply to that group's members, or
+  that user.
+- Local media that the SDK or the CLI uploads goes to the organization's
+  managed storage root. Set it in the app; its bucket must be one a saved
+  credential serves. Without it, uploads answer `422`, and media that is
+  already in a bucket can still be added by path.
+- A new, changed or removed credential takes effect within 30 seconds.
 
-For Google Cloud Storage, use a `gs://` root with an HMAC key in
-`V51_STORAGE_GCS_HMAC_ACCESS_ID` and `V51_STORAGE_GCS_HMAC_SECRET`. For an
-S3-compatible store such as MinIO, also set `V51_STORAGE_S3_ENDPOINT`. The
-service never moves media bytes: it signs the requests clients send to the
-bucket, so clients must be able to reach the bucket.
+Supported credentials: AWS access keys and Google Cloud service account
+keys. An AWS credential signs for its default region (`us-east-1` when
+unset). AWS web identity roles, MinIO and Azure credentials are not used yet;
+`voxel51-api` logs one warning for each. A deployment that reaches its
+buckets only with the identity of its pods (Workload Identity, IRSA) has no
+saved credential for `voxel51-api` to sign with: save one in the app.
+
+Clients send media bytes to the bucket, not to this service, so they must be
+able to reach the bucket. When a script reads a cloud path itself, it uses
+the credentials of the machine it runs on.
 
 ## Logging in from the CLI
 

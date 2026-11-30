@@ -24,9 +24,10 @@ Combined labels for voxel51-api.
 {{/*
 Environment variables for voxel51-api.
 
-The database, its name and the auth secret come from the same Secret
-`teams-api` reads, so a key minted in the app works against this service with
-nothing else to configure. `voxel51ApiSettings.env` carries the rest.
+The database, its name, the auth secret and the encryption key come from the
+same Secret `teams-api` reads: an API key minted in the app works against this
+service, and it signs for storage with the cloud credentials saved in the app,
+with nothing else to configure. `voxel51ApiSettings.env` carries the rest.
 */}}
 {{- define "voxel51-api.env-vars-list" -}}
 {{- $secretName := .Values.secret.name }}
@@ -52,6 +53,11 @@ nothing else to configure. `voxel51ApiSettings.env` carries the rest.
     secretKeyRef:
       name: {{ $secretName }}
       key: mongodbConnectionString
+- name: FIFTYONE_ENCRYPTION_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secretName }}
+      key: encryptionKey
 {{- range $key, $val := $s.env }}
 {{- if not (kindIs "invalid" $val) }}
 - name: {{ $key }}

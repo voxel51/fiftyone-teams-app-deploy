@@ -97,6 +97,7 @@ func (s *voxel51ApiTemplateTest) TestDeployment() {
 	s.Equal("the-secret/mongodbConnectionString", secrets["FIFTYONE_DATABASE_URI"])
 	s.Equal("the-secret/fiftyoneDatabaseName", secrets["FIFTYONE_DATABASE_NAME"])
 	s.Equal("the-secret/fiftyoneAuthSecret", secrets["FIFTYONE_AUTH_SECRET"])
+	s.Equal("the-secret/encryptionKey", secrets["FIFTYONE_ENCRYPTION_KEY"])
 	s.Equal("storage/id", secrets["V51_STORAGE_S3_ACCESS_KEY_ID"])
 
 	s.Equal("http://the-cas:8000/cas/api", values["CAS_BASE_URL"])
@@ -109,6 +110,10 @@ func (s *voxel51ApiTemplateTest) TestDeployment() {
 	s.Equal("static", values["V51_TENANCY_MODE"])
 	s.Equal("direct", values["V51_TASKS_MODE"])
 	s.Equal("off", values["V51_QUOTAS_MODE"])
+
+	// Storage is what the organization configured in the app.
+	s.Equal("1", values["V51_STORAGE_REGISTERED_ROOTS"])
+	s.Equal("1", values["V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS"])
 }
 
 // Metrics are never reachable through the Service.

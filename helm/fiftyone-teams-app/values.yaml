@@ -2012,13 +2012,19 @@ voxel51ApiSettings:
   # -- Annotations for the `voxel51-api` deployment. [Reference][annotations].
   deploymentAnnotations: {}
   # -- Non-sensitive environment variables for the `voxel51-api` containers.
-  # The database, its name, the auth secret and the CAS address are set by
-  # the chart from the values `teams-api` uses.
+  # The database, its name, the auth secret, the encryption key and the CAS
+  # address are set by the chart from the values `teams-api` uses.
   env:
     # -- Log level of `voxel51-api`: `debug`, `info`, `warn` or `error`.
     V51_LOG_LEVEL: info
     # -- Plan quotas. `off` outside FiftyOne Cloud.
     V51_QUOTAS_MODE: "off"
+    # -- Take the managed storage root, where the SDK and the CLI upload
+    # local media, from the organization's settings in the app.
+    V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS: "1"
+    # -- Sign for storage with the cloud credentials saved in the app
+    # (Settings > Cloud storage credentials). Clients never receive them.
+    V51_STORAGE_REGISTERED_ROOTS: "1"
     # -- How tasks are queued. `direct` writes delegated operations to the
     # database, where the delegated operators of this deployment pick them up.
     V51_TASKS_MODE: direct

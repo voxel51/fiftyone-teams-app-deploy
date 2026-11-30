@@ -4808,7 +4808,7 @@
           "type": "boolean"
         },
         "env": {
-          "description": "Non-sensitive environment variables for the `voxel51-api` containers.\nThe database, its name, the auth secret and the CAS address are set by\nthe chart from the values `teams-api` uses.",
+          "description": "Non-sensitive environment variables for the `voxel51-api` containers.\nThe database, its name, the auth secret, the encryption key and the CAS\naddress are set by the chart from the values `teams-api` uses.",
           "properties": {
             "V51_LOG_LEVEL": {
               "default": "info",
@@ -4820,6 +4820,18 @@
               "default": "off",
               "description": "Plan quotas. `off` outside FiftyOne Cloud.",
               "title": "V51_QUOTAS_MODE",
+              "type": "string"
+            },
+            "V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS": {
+              "default": "1",
+              "description": "Take the managed storage root, where the SDK and the CLI upload\nlocal media, from the organization's settings in the app.",
+              "title": "V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS",
+              "type": "string"
+            },
+            "V51_STORAGE_REGISTERED_ROOTS": {
+              "default": "1",
+              "description": "Sign for storage with the cloud credentials saved in the app\n(Settings \u003e Cloud storage credentials). Clients never receive them.",
+              "title": "V51_STORAGE_REGISTERED_ROOTS",
               "type": "string"
             },
             "V51_TASKS_MODE": {

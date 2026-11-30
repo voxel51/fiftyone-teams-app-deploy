@@ -1255,9 +1255,11 @@ If pods show unhealthy states (e.g., `0/1`, `CrashLoopBackOff`, `Pending`):
 | voxel51ApiSettings.affinity | object | `{}` | Affinity and anti-affinity for `voxel51-api`. [Reference][affinity]. |
 | voxel51ApiSettings.deploymentAnnotations | object | `{}` | Annotations for the `voxel51-api` deployment. [Reference][annotations]. |
 | voxel51ApiSettings.enabled | bool | `false` | Controls whether the `voxel51-api` Deployment and Service are rendered, and whether the chart managed ingress routes `/api/v1` to it. Off by default. |
-| voxel51ApiSettings.env | object | `{"V51_LOG_LEVEL":"info","V51_QUOTAS_MODE":"off","V51_TASKS_MODE":"direct","V51_TENANCY_MODE":"static"}` | Non-sensitive environment variables for the `voxel51-api` containers. The database, its name, the auth secret and the CAS address are set by the chart from the values `teams-api` uses. |
+| voxel51ApiSettings.env | object | `{"V51_LOG_LEVEL":"info","V51_QUOTAS_MODE":"off","V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS":"1","V51_STORAGE_REGISTERED_ROOTS":"1","V51_TASKS_MODE":"direct","V51_TENANCY_MODE":"static"}` | Non-sensitive environment variables for the `voxel51-api` containers. The database, its name, the auth secret, the encryption key and the CAS address are set by the chart from the values `teams-api` uses. |
 | voxel51ApiSettings.env.V51_LOG_LEVEL | string | `"info"` | Log level of `voxel51-api`: `debug`, `info`, `warn` or `error`. |
 | voxel51ApiSettings.env.V51_QUOTAS_MODE | string | `"off"` | Plan quotas. `off` outside FiftyOne Cloud. |
+| voxel51ApiSettings.env.V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS | string | `"1"` | Take the managed storage root, where the SDK and the CLI upload local media, from the organization's settings in the app. |
+| voxel51ApiSettings.env.V51_STORAGE_REGISTERED_ROOTS | string | `"1"` | Sign for storage with the cloud credentials saved in the app (Settings > Cloud storage credentials). Clients never receive them. |
 | voxel51ApiSettings.env.V51_TASKS_MODE | string | `"direct"` | How tasks are queued. `direct` writes delegated operations to the database, where the delegated operators of this deployment pick them up. |
 | voxel51ApiSettings.env.V51_TENANCY_MODE | string | `"static"` | Tenant routing. `static` serves the one organization of this deployment from its database. |
 | voxel51ApiSettings.image.pullPolicy | string | `"IfNotPresent"` | Instruct when the kubelet should pull (download) the specified image. One of `IfNotPresent`, `Always` or `Never`. [Reference][image-pull-policy]. |
