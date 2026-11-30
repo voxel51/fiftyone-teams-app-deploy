@@ -5,7 +5,9 @@ package unit
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,7 +26,10 @@ var inferenceEnv = []string{
 func inferenceProject(t *testing.T, dir string, env []string, profiles []string, extra ...string) (*types.Project, error) {
 	files := []string{filepath.Join(dir, "compose.yaml"), filepath.Join(dir, "compose.inference.yaml")}
 	for _, file := range extra {
-		files = append(files, filepath.Join(dir, file))
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(dir, file)
+		}
+		files = append(files, file)
 	}
 	options, err := cli.NewProjectOptions(
 		files,
@@ -55,7 +60,7 @@ func TestDockerComposeInference(t *testing.T) {
 
 		inference, err := project.GetService("inference")
 		require.NoError(t, err)
-		require.Equal(t, "voxel51/inference:v2.25.1", inference.Image)
+		require.Equal(t, "voxel51/inference:v2.28.0", inference.Image)
 		require.Equal(t, "shared-token", *inference.Environment["AUTH_MODE"])
 		require.Equal(t, "test-0123456789abcdef0123456789abcdef", *inference.Environment["AUTH_SHARED_TOKEN"])
 		require.Equal(t, "license", *inference.Environment["BILLING_MODE"])
@@ -88,7 +93,7 @@ func TestDockerComposeInference(t *testing.T) {
 		require.NoError(t, err, dir)
 		labeler, err := project.GetService("inference-labeler")
 		require.NoError(t, err, dir)
-		require.Equal(t, "voxel51/agentic-labeler-cpu:v2.25.1", labeler.Image)
+		require.Equal(t, "voxel51/agentic-labeler-cpu:v2.28.0", labeler.Image)
 		require.Empty(t, labeler.Ports, dir)
 		require.Equal(t, "always", labeler.Restart)
 		require.Equal(t, "3m0s", labeler.StopGracePeriod.String())
@@ -104,7 +109,7 @@ func TestDockerComposeInference(t *testing.T) {
 		// Runs: a CPU delegated operator worker on the lane the App queues to
 		runs, err := project.GetService("inference-labeler-runs")
 		require.NoError(t, err, dir)
-		require.Equal(t, "voxel51/agentic-labeler-cpu:v2.25.1", runs.Image)
+		require.Equal(t, "voxel51/agentic-labeler-cpu:v2.28.0", runs.Image)
 		require.Contains(t, strings.Join(runs.Command, " "), "fiftyone delegated launch -t remote -m -n agentic-labeler", dir)
 		require.Empty(t, runs.Ports, dir)
 		require.Empty(t, runs.Deploy, dir)
@@ -182,5 +187,111 @@ func TestDockerComposeInferenceModelServerToken(t *testing.T) {
 		inference, backends = backendsOf(append([]string{"MODEL_SERVER_TOKEN=test-model-server-token"}, inferenceEnv...))
 		require.Equal(t, "test-model-server-token", *inference.Environment["MODEL_SERVER_TOKEN"], dir)
 		require.Equal(t, map[string]any{"mode": "bearer-token", "tokenEnv": "MODEL_SERVER_TOKEN"}, backends[0]["auth"], dir)
+	}
+}
+
+// Licenses of several orgs, from your own license directory, and a larger
+// request body
+func TestDockerComposeInferenceSettings(t *testing.T) {
+	t.Parallel()
+
+	licenses := t.TempDir()
+	for _, dir := range inferenceComposeDirs {
+		project, err := inferenceProject(t, dir, append([]string{
+			"LICENSE_KEY_FILE_PATHS=/opt/fiftyone/licenses/org-a,/opt/fiftyone/licenses/org-b",
+			"LOCAL_LICENSE_FILE_DIR=" + licenses,
+			"INFERENCE_MAX_BODY_BYTES=134217728",
+		}, inferenceEnv...), nil)
+		require.NoError(t, err, dir)
+		inference, err := project.GetService("inference")
+		require.NoError(t, err, dir)
+
+		require.Equal(t, "/opt/fiftyone/licenses/org-a,/opt/fiftyone/licenses/org-b", *inference.Environment["LICENSE_KEY_FILE_PATHS"], dir)
+		require.Equal(t, licenses, inference.Volumes[0].Source, dir)
+		require.Equal(t, "/opt/fiftyone/licenses", inference.Volumes[0].Target, dir)
+		require.Equal(t, "134217728", *inference.Environment["MAX_BODY_BYTES"], dir)
+	}
+}
+
+// readmeInferenceOverride writes the compose.override.yaml example of the
+// README's Inference Service section to a file, so the test loads what users
+// copy.
+func readmeInferenceOverride(t *testing.T, dir string) string {
+	t.Helper()
+
+	readme, err := os.ReadFile(filepath.Join(dir, "README.md"))
+	require.NoError(t, err)
+	lines := strings.Split(string(readme), "\n")
+
+	anchor := slices.IndexFunc(lines, func(line string) bool {
+		return strings.TrimSpace(line) == "x-inference-env: &inference-env"
+	})
+	require.NotEqual(t, -1, anchor, "the README has no x-inference-env example")
+	start := anchor
+	for start >= 0 && strings.TrimSpace(lines[start]) != "```yaml" {
+		start--
+	}
+	require.GreaterOrEqual(t, start, 0, "the x-inference-env example is not in a yaml block")
+	end := anchor
+	for end < len(lines) && strings.TrimSpace(lines[end]) != "```" {
+		end++
+	}
+	require.Less(t, end, len(lines), "the x-inference-env example's yaml block never closes")
+
+	indent := lines[start][:len(lines[start])-len(strings.TrimLeft(lines[start], " "))]
+	var snippet []string
+	for _, line := range lines[start+1 : end] {
+		snippet = append(snippet, strings.TrimPrefix(line, indent))
+	}
+
+	path := filepath.Join(t.TempDir(), "compose.override.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(strings.Join(snippet, "\n")+"\n"), 0o600))
+	return path
+}
+
+// The README's compose.override.yaml example points FiftyOne Enterprise at
+// the inference service and the labeler, as the fiftyone-teams-app chart's
+// inference values do
+func TestDockerComposeInferenceReadmeOverride(t *testing.T) {
+	t.Parallel()
+
+	expected := map[string]string{
+		"FIFTYONE_INFERENCE_URL":    "http://inference:8080",
+		"FIFTYONE_INFERENCE_TOKEN":  "test-0123456789abcdef0123456789abcdef",
+		"LABELER_SERVICE_URL":       "http://inference-labeler:8080",
+		"LABELER_SERVICE_AUTH":      "static-token",
+		"LABELER_TEST_TRANSPORT":    "operator",
+		"LABELER_RUN_MODE":          "job",
+		"LABELER_DELEGATION_TARGET": "agentic-labeler",
+	}
+	files := []string{"compose.dedicated-plugins.yaml", "compose.delegated-operators.yaml"}
+
+	for _, dir := range inferenceComposeDirs {
+		base, err := inferenceProject(t, dir, inferenceEnv, []string{"labeler"}, files...)
+		require.NoError(t, err, dir)
+		project, err := inferenceProject(t, dir, inferenceEnv, []string{"labeler"}, append(files, readmeInferenceOverride(t, dir))...)
+		require.NoError(t, err, dir)
+
+		for _, name := range []string{"fiftyone-app", "teams-plugins", "teams-do"} {
+			service, err := project.GetService(name)
+			require.NoError(t, err, name)
+			for key, value := range expected {
+				require.Contains(t, service.Environment, key, name)
+				require.Equal(t, value, *service.Environment[key], name+" "+key)
+			}
+
+			// The example adds to each service's environment, and replaces none of it
+			before, err := base.GetService(name)
+			require.NoError(t, err, name)
+			for key := range before.Environment {
+				require.Contains(t, service.Environment, key, name)
+			}
+		}
+
+		// It names services and a worker this compose project runs
+		require.Contains(t, project.ServiceNames(), "inference-labeler", dir)
+		runs, err := project.GetService("inference-labeler-runs")
+		require.NoError(t, err, dir)
+		require.Contains(t, strings.Join(runs.Command, " "), "-n "+expected["LABELER_DELEGATION_TARGET"], dir)
 	}
 }

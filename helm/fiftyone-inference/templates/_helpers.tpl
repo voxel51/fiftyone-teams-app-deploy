@@ -121,13 +121,13 @@ model-server would take over the shipped backend */}}
 {{- end }}
 {{- $backends = append $backends (set $shipped "endpoints" $endpoints) }}
 {{- end }}
-{{- /* The service keeps the last of two backends with one id, dropping the
-first's models, which the labeler may call */}}
+{{- /* When two backends have the same id, the service keeps only the last one
+and drops the models of the first. The labeler may call one of those models. */}}
 {{- $ids := dict }}
 {{- range .Values.backends }}
 {{- if and (kindIs "map" .) .id }}
 {{- if hasKey $ids (toString .id) }}
-{{- fail (printf "backends: the id %v is listed twice: give each backend its own" .id) }}
+{{- fail (printf "backends: two backends have the id %v. Give each backend its own id." .id) }}
 {{- end }}
 {{- $_ := set $ids (toString .id) true }}
 {{- end }}

@@ -174,7 +174,7 @@ func (s *inferenceTemplateTest) TestLicenseModeWithTheModelServer() {
 	env := envOf(container)
 
 	s.Equal(int32(1), *deployment.Spec.Replicas)
-	s.Equal("voxel51/inference:v2.25.1", container.Image)
+	s.Equal("voxel51/inference:v2.28.0", container.Image)
 	s.Equal("shared-token", env["AUTH_MODE"].Value)
 	s.Equal("license", env["BILLING_MODE"].Value)
 	s.Equal("/opt/fiftyone/licenses/fiftyone-license", env["LICENSE_KEY_FILE_PATHS"].Value)
@@ -222,6 +222,8 @@ func (s *inferenceTemplateTest) TestSettings() {
 		"secretEnv.MONGO_URI.secretName": "mongo",
 		"secretEnv.MONGO_URI.secretKey":  "uri",
 		"resources.limits.memory":        "1Gi",
+		"resources.requests.cpu":         "50m",
+		"resources.requests.memory":      "1Gi",
 	}), "templates/deployment.yaml")
 	spec := deployment.Spec.Template.Spec
 	container := spec.Containers[0]
@@ -244,6 +246,8 @@ func (s *inferenceTemplateTest) TestSettings() {
 	s.Equal("mongo", env["MONGO_URI"].ValueFrom.SecretKeyRef.Name)
 	s.Equal("uri", env["MONGO_URI"].ValueFrom.SecretKeyRef.Key)
 	s.Equal(resource.MustParse("1Gi"), container.Resources.Limits[corev1.ResourceMemory])
+	s.Equal(resource.MustParse("50m"), container.Resources.Requests[corev1.ResourceCPU])
+	s.Equal(resource.MustParse("1Gi"), container.Resources.Requests[corev1.ResourceMemory])
 }
 
 func (s *inferenceTemplateTest) TestNoLabelerWithoutAnLlm() {
@@ -271,7 +275,7 @@ func (s *inferenceTemplateTest) TestLabelerWithAnLlm() {
 
 	s.Equal("inference-labeler", deployment.Name)
 	s.Equal(int32(1), *deployment.Spec.Replicas)
-	s.Equal("voxel51/agentic-labeler-cpu:v2.25.1", container.Image)
+	s.Equal("voxel51/agentic-labeler-cpu:v2.28.0", container.Image)
 	s.Equal("shared", env["LABELER_SERVICE_MODE"].Value)
 	s.Equal("http://inference:8080", env["FIFTYONE_INFERENCE_URL"].Value)
 	s.Equal("inference-token", env["FIFTYONE_INFERENCE_TOKEN"].ValueFrom.SecretKeyRef.Name)
@@ -324,12 +328,19 @@ func (s *inferenceTemplateTest) TestLabelerSettings() {
 		"labeler.env.LABELER_MAX_IN_FLIGHT_TESTS": "2",
 		"labeler.env.LABELER_FETCH_ALLOWED_HOSTS": `["minio.internal"]`,
 		"labeler.resources.limits.memory":         "4Gi",
+		"labeler.resources.requests.cpu":          "1",
+		"labeler.resources.requests.memory":       "4Gi",
 	}), "templates/deployment-labeler.yaml")
 	container := deployment.Spec.Template.Spec.Containers[0]
 	env := envOf(container)
 
 	s.Equal("registry.example/labeler:v1", container.Image)
 	s.Equal("inference-shared", env["FIFTYONE_INFERENCE_TOKEN"].ValueFrom.SecretKeyRef.Name)
+	// The chart can't see a token in an existing Secret, so a change to it
+	// restarts nothing
+	s.Empty(deployment.Spec.Template.Annotations)
+	s.Equal(resource.MustParse("1"), container.Resources.Requests[corev1.ResourceCPU])
+	s.Equal(resource.MustParse("4Gi"), container.Resources.Requests[corev1.ResourceMemory])
 	s.Equal("2", env["LABELER_MAX_IN_FLIGHT_TESTS"].Value)
 	s.Equal(`["minio.internal"]`, env["LABELER_FETCH_ALLOWED_HOSTS"].Value)
 	s.Equal(resource.MustParse("4Gi"), container.Resources.Limits[corev1.ResourceMemory])
@@ -437,7 +448,7 @@ func (s *inferenceTemplateTest) TestRefusesWhatTheLabelerCannotUse() {
 			"backends[1].models[0].name":       "other",
 			"backends[1].models[0].tasks[0]":   "generation",
 			"backends[1].models[0].wireFormat": "openai-chat",
-		}), "backends: the id openai is listed twice"},
+		}), "backends: two backends have the id openai"},
 		{"filesWithoutSol", withLlm(map[string]string{
 			"backends[0].openaiHosted": "true",
 			"backends[0].files":        "true",
@@ -449,8 +460,8 @@ func (s *inferenceTemplateTest) TestRefusesWhatTheLabelerCannotUse() {
 	}
 }
 
-// Two of your own backends with one id are refused, with or without the
-// shipped backend
+// The chart refuses two of your backends with the same id, with or without
+// the shipped backend
 func (s *inferenceTemplateTest) TestRefusesARepeatedBackendId() {
 	twice := withToken(map[string]string{
 		"backends[0].kind":    "model-server",
@@ -463,7 +474,7 @@ func (s *inferenceTemplateTest) TestRefusesARepeatedBackendId() {
 	for _, enabled := range []string{"true", "false"} {
 		twice["modelServer.enabled"] = enabled
 		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: twice}, s.chartPath, s.releaseName, []string{})
-		s.ErrorContains(err, "backends: the id box is listed twice", enabled)
+		s.ErrorContains(err, "backends: two backends have the id box", enabled)
 	}
 }
 
@@ -744,6 +755,26 @@ func (s *inferenceTemplateTest) TestModelServersByDns() {
 		}
 		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: values}, s.chartPath, s.releaseName, []string{"templates/deployment.yaml"})
 		s.ErrorContains(err, "modelServer: set one of urls, endpointsSecret or dns")
+	}
+}
+
+// With the model server backend off, its box sources render nothing
+func (s *inferenceTemplateTest) TestModelServerSourcesNeedTheBackend() {
+	for name, values := range map[string]map[string]string{
+		"dns":             {"modelServer.dns": "true"},
+		"endpointsSecret": {"modelServer.endpointsSecret": "gateway-endpoints"},
+		"tokenSecret":     {"modelServer.tokenSecret": "gateway-token"},
+	} {
+		values["modelServer.enabled"] = "false"
+		spec := s.deployment(withToken(values), "templates/deployment.yaml").Spec.Template.Spec
+		env := envOf(spec.Containers[0])
+
+		s.Equal("[]", strings.TrimSpace(env["BACKENDS"].Value), name)
+		s.NotContains(env, "ENDPOINTS_DNS", name)
+		s.NotContains(env, "ENDPOINTS_FILE", name)
+		s.NotContains(env, "MODEL_SERVER_TOKEN", name)
+		s.Len(spec.Volumes, 1, name)
+		s.Len(spec.Containers[0].VolumeMounts, 1, name)
 	}
 }
 
