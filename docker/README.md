@@ -651,7 +651,7 @@ for full details, including how to turn it off.
 ### Billing Page
 
 Deployments with a usage-based billing license
-show admins a Settings → Billing page.
+show admins a Settings > Billing page.
 The page shows the reporting status,
 the current quarter's invoice estimate,
 and the reporting actions.
@@ -854,7 +854,7 @@ If containers show unhealthy states (e.g., `Restarting`, `Exited`):
 | `FIFTYONE_APP_DEPLOYMENT_CHARACTERISTICS`    | Deployment characteristics for the `teams-app`                                                                                                                                                                                                                                 | No                        |
 | `FIFTYONE_API_URI`                           | The URI to be displayed in the `Install FiftyOne` Modal and `API Keys` configuration screens                                                                                                                                                                                   | No                        |
 | `FIFTYONE_AUTH_SECRET`                       | The secret used for services to authenticate with `teams-cas`; also used to login to the SuperAdmin UI                                                                                                                                                                         | Yes                       |
-| `FIFTYONE_BILLING_PAGE`                 | How much of the Settings → Billing page `teams-api` serves: `full` (default), `status` (without the invoice estimate) or `off`                                                                                                                                                 | No                        |
+| `FIFTYONE_BILLING_PAGE`                      | How much of the Settings > Billing page `teams-api` serves: `full` (default), `status` (without the invoice estimate) or `off`                                                                                                                                                 | No                        |
 | `FIFTYONE_CAS_PUBLIC_URL`                    | The publicly-reachable URL for `teams-cas`, used by `teams-plugins` to build OAuth discovery docs; defaults to `${BASE_URL}/cas/api`                                                                                                                                           | No                        |
 | `FIFTYONE_CAS_SERVICE_AUTH_MODE`             | How `teams-plugins` authenticates to CAS's internal key-resolution endpoint; `insecure-dev` is the only option that works without a GCP service account, and the default                                                                                                       | No                        |
 | `FIFTYONE_CAS_URL`                           | The internal URL that `teams-plugins` should use to communicate with `teams-cas`; defaults to `http://teams-cas:3000/cas/api`                                                                                                                                                  | No                        |

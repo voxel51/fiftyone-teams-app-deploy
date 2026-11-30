@@ -628,7 +628,7 @@ for questions regarding storage and encryption.
 ### Billing Page
 
 Deployments with a usage-based billing license
-show admins a Settings → Billing page.
+show admins a Settings > Billing page.
 The page shows the reporting status,
 the current quarter's invoice estimate,
 and the reporting actions.
