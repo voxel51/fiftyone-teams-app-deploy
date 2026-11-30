@@ -448,7 +448,7 @@ func (s *inferenceTemplateTest) TestRefusesWhatTheLabelerCannotUse() {
 			"backends[1].models[0].name":       "other",
 			"backends[1].models[0].tasks[0]":   "generation",
 			"backends[1].models[0].wireFormat": "openai-chat",
-		}), "backends: the id openai is listed twice"},
+		}), "backends: two backends have the id openai"},
 		{"filesWithoutSol", withLlm(map[string]string{
 			"backends[0].openaiHosted": "true",
 			"backends[0].files":        "true",
@@ -460,8 +460,8 @@ func (s *inferenceTemplateTest) TestRefusesWhatTheLabelerCannotUse() {
 	}
 }
 
-// Two of your own backends with one id are refused, with or without the
-// shipped backend
+// The chart refuses two of your backends with the same id, with or without
+// the shipped backend
 func (s *inferenceTemplateTest) TestRefusesARepeatedBackendId() {
 	twice := withToken(map[string]string{
 		"backends[0].kind":    "model-server",
@@ -474,7 +474,7 @@ func (s *inferenceTemplateTest) TestRefusesARepeatedBackendId() {
 	for _, enabled := range []string{"true", "false"} {
 		twice["modelServer.enabled"] = enabled
 		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: twice}, s.chartPath, s.releaseName, []string{})
-		s.ErrorContains(err, "backends: the id box is listed twice", enabled)
+		s.ErrorContains(err, "backends: two backends have the id box", enabled)
 	}
 }
 

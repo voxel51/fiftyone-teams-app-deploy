@@ -1353,16 +1353,17 @@ imagePullSecrets: []
 # teams-plugins and the delegated operators. A name set in a component's own
 # `env` or `secretEnv` wins.
 inference:
-  # -- URL of the inference service, such as `http://inference:8080`. Empty:
-  # the chart sets none, but a component with `FIFTYONE_INFERENCE_URL` in its
-  # own `env` or `secretEnv` still uses that one.
+  # -- URL of the inference service, such as `http://inference:8080`. If you
+  # leave it empty, the chart sets no inference env. A component that sets
+  # `FIFTYONE_INFERENCE_URL` in its own `env` or `secretEnv` still uses it.
   url: ""
   # -- Existing Secret holding the inference service's shared token under the
   # key `token`. Needed with `inference.url`.
   tokenSecret: ""
-  # -- With one org only: its id, the `organizationId` of its license. The org
-  # of calls with no user, such as builtin services. Empty with several orgs:
-  # a call with no user and no org is then refused (401).
+  # -- The org for calls with no user, such as builtin services. With one org,
+  # set it to the `organizationId` in that org's license. With several orgs,
+  # leave it empty. The service then refuses calls with no user and no org,
+  # with a 401.
   tenantId: ""
   labeler:
     # -- URL of the inference chart's labeler, such as
