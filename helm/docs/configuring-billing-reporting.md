@@ -63,6 +63,7 @@ helm upgrade fiftyone-teams-app voxel51/fiftyone-teams-app \
   -f ./values.yaml
 ```
 
+Pass every values file you deploy with, not only `./values.yaml`.
 Keep `--version` at the chart version you already run.
 Without it, Helm upgrades to the latest chart version.
 To find your current version, run `helm list --namespace your-namespace-here`.
