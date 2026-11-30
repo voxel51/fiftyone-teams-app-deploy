@@ -4785,6 +4785,407 @@
       "required": [],
       "title": "telemetry",
       "type": "object"
+    },
+    "voxel51ApiSettings": {
+      "description": "voxel51-api, the service behind the `voxel51` Python SDK and the `v51` CLI.\nIt answers under `/api/v1` on the same host as the app and reads the same\ndatabase and API keys as `teams-api`.",
+      "properties": {
+        "affinity": {
+          "description": "Affinity and anti-affinity for `voxel51-api`. [Reference][affinity].",
+          "required": [],
+          "title": "affinity",
+          "type": "object"
+        },
+        "deploymentAnnotations": {
+          "description": "Annotations for the `voxel51-api` deployment. [Reference][annotations].",
+          "required": [],
+          "title": "deploymentAnnotations",
+          "type": "object"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Controls whether the `voxel51-api` Deployment and Service are rendered,\nand whether the chart managed ingress routes `/api/v1` to it. Off by\ndefault.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "env": {
+          "description": "Non-sensitive environment variables for the `voxel51-api` containers.\nThe database, its name, the auth secret and the CAS address are set by\nthe chart from the values `teams-api` uses.",
+          "properties": {
+            "V51_LOG_LEVEL": {
+              "default": "info",
+              "description": "Log level of `voxel51-api`: `debug`, `info`, `warn` or `error`.",
+              "title": "V51_LOG_LEVEL",
+              "type": "string"
+            },
+            "V51_QUOTAS_MODE": {
+              "default": "off",
+              "description": "Plan quotas. `off` outside FiftyOne Cloud.",
+              "title": "V51_QUOTAS_MODE",
+              "type": "string"
+            },
+            "V51_TASKS_MODE": {
+              "default": "direct",
+              "description": "How tasks are queued. `direct` writes delegated operations to the\ndatabase, where the delegated operators of this deployment pick them up.",
+              "title": "V51_TASKS_MODE",
+              "type": "string"
+            },
+            "V51_TENANCY_MODE": {
+              "default": "static",
+              "description": "Tenant routing. `static` serves the one organization of this\ndeployment from its database.",
+              "title": "V51_TENANCY_MODE",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "env",
+          "type": "object"
+        },
+        "image": {
+          "description": "  ENV_VAR_NAME:\n    secretName: the-pre-existing-secret\n    secretKey: the-key-in-the-secret",
+          "properties": {
+            "pullPolicy": {
+              "default": "IfNotPresent",
+              "description": "Instruct when the kubelet should pull (download) the specified image.\nOne of `IfNotPresent`, `Always` or `Never`. [Reference][image-pull-policy].",
+              "oneOf": [
+                {
+                  "enum": [
+                    "Always",
+                    "IfNotPresent",
+                    "Never"
+                  ],
+                  "required": []
+                }
+              ],
+              "required": [],
+              "title": "pullPolicy"
+            },
+            "repository": {
+              "default": "voxel51/voxel51-api",
+              "description": "Container image for `voxel51-api`.",
+              "title": "repository",
+              "type": "string"
+            },
+            "tag": {
+              "default": "",
+              "description": "Image tag for `voxel51-api`. Defaults to the chart version.",
+              "title": "tag",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "image",
+          "type": "object"
+        },
+        "ingress": {
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "Controls whether the chart managed ingress (when `ingress.enabled:\ntrue`) routes `voxel51ApiSettings.ingress.path` on the host\n`teamsAppSettings.dnsName` to `voxel51-api`. When the ingress is managed\noutside the chart, add the same rule there.",
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "path": {
+              "default": "/api/v1",
+              "description": "Ingress path for `voxel51-api`. The SDK and the CLI expect `/api/v1`\non the host of the app.",
+              "title": "path",
+              "type": "string"
+            },
+            "pathType": {
+              "default": "Prefix",
+              "description": "Ingress path type for `voxel51-api`.",
+              "title": "pathType",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "ingress",
+          "type": "object"
+        },
+        "labels": {
+          "description": "Additional labels for the `voxel51-api` related objects. [Reference][labels-and-selectors].",
+          "required": [],
+          "title": "labels",
+          "type": "object"
+        },
+        "liveness": {
+          "properties": {
+            "failureThreshold": {
+              "default": 3,
+              "description": "Number of times to retry the liveness probe for `voxel51-api`. [Reference][probes].",
+              "title": "failureThreshold",
+              "type": "integer"
+            },
+            "periodSeconds": {
+              "default": 10,
+              "description": "How often (in seconds) to perform the liveness probe for `voxel51-api`. [Reference][probes].",
+              "title": "periodSeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 5,
+              "description": "Number of seconds after which the liveness probe times out for `voxel51-api`. [Reference][probes].",
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "liveness",
+          "type": "object"
+        },
+        "metrics": {
+          "properties": {
+            "containerPort": {
+              "default": 9090,
+              "description": "Container port of the Prometheus metrics of `voxel51-api`. It is not\npart of the Service: metrics are never served on the public port.",
+              "title": "containerPort",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "metrics",
+          "type": "object"
+        },
+        "nodeSelector": {
+          "description": "nodeSelector for `voxel51-api`. [Reference][node-selector].",
+          "required": [],
+          "title": "nodeSelector",
+          "type": "object"
+        },
+        "podAnnotations": {
+          "description": "Annotations for pods for `voxel51-api`. [Reference][annotations].",
+          "required": [],
+          "title": "podAnnotations",
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "description": "Pod-level security attributes and common container settings for `voxel51-api`.\n[Reference][security-context].",
+          "properties": {
+            "runAsNonRoot": {
+              "default": true,
+              "title": "runAsNonRoot",
+              "type": "boolean"
+            },
+            "runAsUser": {
+              "default": 65532,
+              "title": "runAsUser",
+              "type": "integer"
+            },
+            "seccompProfile": {
+              "properties": {
+                "type": {
+                  "default": "RuntimeDefault",
+                  "title": "type",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "seccompProfile",
+              "type": "object"
+            }
+          },
+          "required": [],
+          "title": "podSecurityContext",
+          "type": "object"
+        },
+        "readiness": {
+          "properties": {
+            "failureThreshold": {
+              "default": 3,
+              "description": "Number of times to retry the readiness probe for `voxel51-api`. [Reference][probes].",
+              "title": "failureThreshold",
+              "type": "integer"
+            },
+            "periodSeconds": {
+              "default": 10,
+              "description": "How often (in seconds) to perform the readiness probe for `voxel51-api`. [Reference][probes].",
+              "title": "periodSeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 5,
+              "description": "Number of seconds after which the readiness probe times out for `voxel51-api`. [Reference][probes].",
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "readiness",
+          "type": "object"
+        },
+        "replicaCount": {
+          "default": 2,
+          "description": "Number of pods in the `voxel51-api` deployment's ReplicaSet. [Reference][deployment].",
+          "minimum": 1,
+          "title": "replicaCount",
+          "type": "integer"
+        },
+        "resources": {
+          "description": "Container resource requests and limits for `voxel51-api`. [Reference][resources].",
+          "properties": {
+            "limits": {
+              "properties": {
+                "memory": {
+                  "default": "1Gi",
+                  "title": "memory",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "limits",
+              "type": "object"
+            },
+            "requests": {
+              "properties": {
+                "cpu": {
+                  "default": "250m",
+                  "title": "cpu",
+                  "type": "string"
+                },
+                "memory": {
+                  "default": "256Mi",
+                  "title": "memory",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "requests",
+              "type": "object"
+            }
+          },
+          "required": [],
+          "title": "resources",
+          "type": "object"
+        },
+        "secretEnv": {
+          "description": "Secret variables to be passed to the `voxel51-api` containers.",
+          "required": [],
+          "title": "secretEnv",
+          "type": "object"
+        },
+        "securityContext": {
+          "description": "Container security configuration for `voxel51-api`. [Reference][container-security-context].",
+          "properties": {
+            "allowPrivilegeEscalation": {
+              "default": false,
+              "title": "allowPrivilegeEscalation",
+              "type": "boolean"
+            },
+            "capabilities": {
+              "properties": {
+                "drop": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "required": []
+                  },
+                  "title": "drop",
+                  "type": "array"
+                }
+              },
+              "required": [],
+              "title": "capabilities",
+              "type": "object"
+            },
+            "readOnlyRootFilesystem": {
+              "default": true,
+              "title": "readOnlyRootFilesystem",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "securityContext",
+          "type": "object"
+        },
+        "service": {
+          "properties": {
+            "annotations": {
+              "description": "Service annotations for `voxel51-api`. [Reference][annotations].",
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "containerPort": {
+              "default": 8080,
+              "description": "Service container port for `voxel51-api`.",
+              "title": "containerPort",
+              "type": "integer"
+            },
+            "name": {
+              "default": "voxel51-api",
+              "description": "Service name.",
+              "title": "name",
+              "type": "string"
+            },
+            "nodePort": {
+              "default": "",
+              "description": "(int) Service nodePort set only when `voxel51ApiSettings.service.type: NodePort` for `voxel51-api`.",
+              "required": [],
+              "title": "nodePort",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "port": {
+              "default": 80,
+              "description": "Service port.",
+              "title": "port",
+              "type": "integer"
+            },
+            "type": {
+              "default": "ClusterIP",
+              "description": "Service type for `voxel51-api`. [Reference][service-type].",
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "service",
+          "type": "object"
+        },
+        "tolerations": {
+          "description": "Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations].",
+          "items": {
+            "required": []
+          },
+          "title": "tolerations",
+          "type": "array"
+        },
+        "updateStrategy": {
+          "description": "The strategy used to replace old pods with new ones for `voxel51-api`.\n[Reference][upgrade-strategies].",
+          "properties": {
+            "type": {
+              "default": "RollingUpdate",
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "updateStrategy",
+          "type": "object"
+        },
+        "volumeMounts": {
+          "description": "Volume mounts for `voxel51-api`. [Reference][volumes].",
+          "items": {
+            "required": []
+          },
+          "title": "volumeMounts",
+          "type": "array"
+        },
+        "volumes": {
+          "description": "Volumes for `voxel51-api`. [Reference][volumes].",
+          "items": {
+            "required": []
+          },
+          "title": "volumes",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "voxel51ApiSettings",
+      "type": "object"
     }
   },
   "required": [],

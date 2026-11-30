@@ -1998,3 +1998,135 @@ telemetry:
   # service account. The teams-api sidecar uses the teams-api RBAC service
   # account, which already grants `pods/log` GET via `api-role.yaml`.
   serviceAccounts: []
+
+# voxel51-api, the service behind the `voxel51` Python SDK and the `v51` CLI.
+# It answers under `/api/v1` on the same host as the app and reads the same
+# database and API keys as `teams-api`.
+voxel51ApiSettings:
+  # -- Controls whether the `voxel51-api` Deployment and Service are rendered,
+  # and whether the chart managed ingress routes `/api/v1` to it. Off by
+  # default.
+  enabled: false
+  # -- Affinity and anti-affinity for `voxel51-api`. [Reference][affinity].
+  affinity: {}
+  # -- Annotations for the `voxel51-api` deployment. [Reference][annotations].
+  deploymentAnnotations: {}
+  # -- Non-sensitive environment variables for the `voxel51-api` containers.
+  # The database, its name, the auth secret and the CAS address are set by
+  # the chart from the values `teams-api` uses.
+  env:
+    # -- Log level of `voxel51-api`: `debug`, `info`, `warn` or `error`.
+    V51_LOG_LEVEL: info
+    # -- Plan quotas. `off` outside FiftyOne Cloud.
+    V51_QUOTAS_MODE: "off"
+    # -- How tasks are queued. `direct` writes delegated operations to the
+    # database, where the delegated operators of this deployment pick them up.
+    V51_TASKS_MODE: direct
+    # -- Tenant routing. `static` serves the one organization of this
+    # deployment from its database.
+    V51_TENANCY_MODE: static
+  # -- Secret variables to be passed to the `voxel51-api` containers.
+  secretEnv: {}
+  #   ENV_VAR_NAME:
+  #     secretName: the-pre-existing-secret
+  #     secretKey: the-key-in-the-secret
+  image:
+    # @schema
+    # oneOf:
+    #   - enum: ["Always", "IfNotPresent", "Never"]
+    # @schema
+    # -- Instruct when the kubelet should pull (download) the specified image.
+    # One of `IfNotPresent`, `Always` or `Never`. [Reference][image-pull-policy].
+    pullPolicy: IfNotPresent
+    # -- Container image for `voxel51-api`.
+    repository: voxel51/voxel51-api
+    # -- Image tag for `voxel51-api`. Defaults to the chart version.
+    tag: ""
+  ingress:
+    # -- Controls whether the chart managed ingress (when `ingress.enabled:
+    # true`) routes `voxel51ApiSettings.ingress.path` on the host
+    # `teamsAppSettings.dnsName` to `voxel51-api`. When the ingress is managed
+    # outside the chart, add the same rule there.
+    enabled: true
+    # -- Ingress path for `voxel51-api`. The SDK and the CLI expect `/api/v1`
+    # on the host of the app.
+    path: /api/v1
+    # -- Ingress path type for `voxel51-api`.
+    pathType: Prefix
+  # -- Additional labels for the `voxel51-api` related objects. [Reference][labels-and-selectors].
+  labels: {}
+  liveness:
+    # -- Number of times to retry the liveness probe for `voxel51-api`. [Reference][probes].
+    failureThreshold: 3
+    # -- How often (in seconds) to perform the liveness probe for `voxel51-api`. [Reference][probes].
+    periodSeconds: 10
+    # -- Number of seconds after which the liveness probe times out for `voxel51-api`. [Reference][probes].
+    timeoutSeconds: 5
+  metrics:
+    # -- Container port of the Prometheus metrics of `voxel51-api`. It is not
+    # part of the Service: metrics are never served on the public port.
+    containerPort: 9090
+  # -- nodeSelector for `voxel51-api`. [Reference][node-selector].
+  nodeSelector: {}
+  # -- Annotations for pods for `voxel51-api`. [Reference][annotations].
+  podAnnotations: {}
+  # -- Pod-level security attributes and common container settings for `voxel51-api`.
+  # [Reference][security-context].
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  readiness:
+    # -- Number of times to retry the readiness probe for `voxel51-api`. [Reference][probes].
+    failureThreshold: 3
+    # -- How often (in seconds) to perform the readiness probe for `voxel51-api`. [Reference][probes].
+    periodSeconds: 10
+    # -- Number of seconds after which the readiness probe times out for `voxel51-api`. [Reference][probes].
+    timeoutSeconds: 5
+  # @schema
+  # minimum: 1
+  # type: integer
+  # @schema
+  # -- Number of pods in the `voxel51-api` deployment's ReplicaSet. [Reference][deployment].
+  replicaCount: 2
+  # -- Container resource requests and limits for `voxel51-api`. [Reference][resources].
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+  # -- Container security configuration for `voxel51-api`. [Reference][container-security-context].
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  service:
+    # -- Service annotations for `voxel51-api`. [Reference][annotations].
+    annotations: {}
+    # -- Service container port for `voxel51-api`.
+    containerPort: 8080
+    # -- Service name.
+    name: voxel51-api
+    # @schema
+    # type: ["integer", "null"]
+    # @schema
+    # -- (int) Service nodePort set only when `voxel51ApiSettings.service.type: NodePort` for `voxel51-api`.
+    nodePort:
+    # -- Service port.
+    port: 80
+    # -- Service type for `voxel51-api`. [Reference][service-type].
+    type: ClusterIP
+  # -- Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations].
+  tolerations: []
+  # -- The strategy used to replace old pods with new ones for `voxel51-api`.
+  # [Reference][upgrade-strategies].
+  updateStrategy:
+    type: RollingUpdate
+  # -- Volume mounts for `voxel51-api`. [Reference][volumes].
+  volumeMounts: []
+  # -- Volumes for `voxel51-api`. [Reference][volumes].
+  volumes: []

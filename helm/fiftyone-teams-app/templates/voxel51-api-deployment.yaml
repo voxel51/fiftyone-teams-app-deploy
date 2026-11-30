@@ -1,0 +1,91 @@
+{{- if .Values.voxel51ApiSettings.enabled }}
+{{- $s := .Values.voxel51ApiSettings }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "voxel51-api.name" . }}
+  namespace: {{ .Values.namespace.name }}
+  {{- with $s.deploymentAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "voxel51-api.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $s.replicaCount | default 2 }}
+  selector:
+    matchLabels:
+      {{- include "voxel51-api.selectorLabels" . | nindent 6 }}
+  strategy:
+    {{- toYaml $s.updateStrategy | nindent 4 }}
+  template:
+    metadata:
+      {{- with $s.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "voxel51-api.selectorLabels" . | nindent 8 }}
+        {{- with $s.labels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "fiftyone-teams-app.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml $s.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ include "voxel51-api.name" . }}
+          securityContext:
+            {{- toYaml $s.securityContext | nindent 12 }}
+          image: "{{ $s.image.repository }}:{{ $s.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ $s.image.pullPolicy | default "IfNotPresent" }}
+          env:
+            {{- include "voxel51-api.env-vars-list" . | indent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $s.service.containerPort }}
+              protocol: TCP
+            - name: metrics
+              containerPort: {{ $s.metrics.containerPort }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: {{ $s.liveness.failureThreshold }}
+            periodSeconds: {{ $s.liveness.periodSeconds }}
+            timeoutSeconds: {{ $s.liveness.timeoutSeconds }}
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            failureThreshold: {{ $s.readiness.failureThreshold }}
+            periodSeconds: {{ $s.readiness.periodSeconds }}
+            timeoutSeconds: {{ $s.readiness.timeoutSeconds }}
+          resources:
+            {{- toYaml $s.resources | nindent 12 }}
+          {{- with $s.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with $s.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $s.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $s.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $s.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
