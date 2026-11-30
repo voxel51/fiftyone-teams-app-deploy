@@ -68,9 +68,14 @@ one object each.
 - Credentials scoped to a group or a user apply to that group's members, or
   that user.
 - Local media that the SDK or the CLI uploads goes to the organization's
-  managed storage root. Set it in the app; its bucket must be one a saved
-  credential serves. Without it, uploads answer `422`, and media that is
-  already in a bucket can still be added by path.
+  managed storage root, the same one the other services use: set it in the
+  app (Settings > Infrastructure > Storage). A deployment that sets
+  `FIFTYONE_MANAGED_STORAGE_ROOT` on `teams-api` instead must set the same
+  variable in `voxel51ApiSettings.env`. The root must be a prefix inside a
+  bucket that a saved credential serves. Without it, uploads answer `422`,
+  and media that is already in a bucket can still be added by path.
+- Deleting a dataset does not delete the files uploaded to it. An admin can
+  remove them afterwards with `v51 storage rm -r`.
 - A new, changed or removed credential takes effect within 30 seconds.
 
 Supported credentials: AWS access keys and Google Cloud service account
