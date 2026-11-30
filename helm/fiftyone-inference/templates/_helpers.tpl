@@ -121,6 +121,17 @@ model-server would take over the shipped backend */}}
 {{- end }}
 {{- $backends = append $backends (set $shipped "endpoints" $endpoints) }}
 {{- end }}
+{{- /* The service keeps the last of two backends with one id, dropping the
+first's models, which the labeler may call */}}
+{{- $ids := dict }}
+{{- range .Values.backends }}
+{{- if and (kindIs "map" .) .id }}
+{{- if hasKey $ids (toString .id) }}
+{{- fail (printf "backends: the id %v is listed twice: give each backend its own" .id) }}
+{{- end }}
+{{- $_ := set $ids (toString .id) true }}
+{{- end }}
+{{- end }}
 {{- $backends = concat $backends (.Values.backends | default list) }}
 {{- if $backends }}
 {{- toYaml $backends }}
@@ -138,4 +149,85 @@ LICENSE_KEY_FILE_PATHS: one file per license Secret, as mounted.
 {{- $paths = append $paths (printf "/opt/fiftyone/licenses/%s" .) }}
 {{- end }}
 {{- join "," $paths }}
+{{- end }}
+
+{{/*
+The labeler's env, as JSON, from the first LLM backend: OpenAI with files
+when one is declared, else Chat Completions on that backend's first model.
+Fails on a backend the labeler cannot use, naming it.
+*/}}
+{{- define "inference.labeler.env" -}}
+{{- $llm := dict }}
+{{- $files := dict }}
+{{- range .Values.backends }}
+{{- if eq (.kind | default "") "openai" }}
+{{- if not $llm }}
+{{- $llm = . }}
+{{- end }}
+{{- if and .openaiHosted .files (not $files) }}
+{{- $files = . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $env := dict
+  "LABELER_SERVICE_MODE" "shared"
+  "LABELER_AUTH_MODE" "shared-token"
+  "FIFTYONE_INFERENCE_URL" (printf "http://%s:8080" (include "inference.name" .))
+}}
+{{- if $files }}
+{{- /* OpenAI with files: gpt-6-sol on the Responses API, examples as uploaded files */}}
+{{- $id := $files.id | default "of kind openai" }}
+{{- $models := $files.models | default list }}
+{{- if not (kindIs "slice" $models) }}
+{{- fail (printf "backend %s: models must be a list" $id) }}
+{{- end }}
+{{- $sol := dict }}
+{{- range $models }}
+{{- if and (kindIs "map" .) (eq (.name | default "") "gpt-6-sol-responses") }}
+{{- $sol = . }}
+{{- end }}
+{{- end }}
+{{- if not $sol }}
+{{- fail (printf "backend %s is OpenAI with files, so the labeler calls its model gpt-6-sol-responses: declare it (see the README)" $id) }}
+{{- end }}
+{{- include "inference.labeler.checkModel" (dict "model" $sol "id" $id "wireFormat" "openai-responses") }}
+{{- $_ := set $env "LABELER_CONFIG_FILE" "/app/configs/remote-gpt-6-sol.json" }}
+{{- else }}
+{{- /* Any other OpenAI compatible LLM: Chat Completions with inline images,
+through this chart's service, on the first model of the first LLM backend.
+No key of its own, so the engine sends FIFTYONE_INFERENCE_TOKEN. The shared
+service needs a pixel limit, and a json schema constraint works on every
+host, a regex only on vLLM. */}}
+{{- $id := $llm.id | default "of kind openai" }}
+{{- $models := $llm.models | default list }}
+{{- if not (kindIs "slice" $models) }}
+{{- fail (printf "backend %s: models must be a list" $id) }}
+{{- end }}
+{{- if not $models }}
+{{- fail (printf "backend %s declares no models: the labeler calls its first one" $id) }}
+{{- end }}
+{{- $model := first $models }}
+{{- if not (and (kindIs "map" $model) $model.name) }}
+{{- fail (printf "backend %s: each model must be an object with a name, such as `- name: my-model`, not a plain string" $id) }}
+{{- end }}
+{{- include "inference.labeler.checkModel" (dict "model" $model "id" $id "wireFormat" "openai-chat") }}
+{{- /* The labeler sizes how many examples a test may carry from the image
+count alone, which bounds the request, images being inline. Not from the
+context window: its image token estimate is Gemma's */}}
+{{- $images := ($model.limits | default dict).maxImagesPerRequest }}
+{{- if not $images }}
+{{- fail (printf "model %s of backend %s declares no limits.maxImagesPerRequest: the labeler needs it to bound how many images a request carries" $model.name $id) }}
+{{- end }}
+{{- $engine := dict
+  "base_url_env" "LABELER_INFERENCE_BASE_URL"
+  "api_key_env" nil
+  "model" $model.name
+  "max_pixels" 1048576
+  "structured_output" "auto"
+  "max_images" ($images | int64)
+}}
+{{- $_ := set $env "LABELER_CONFIG_FILE" "/app/configs/remote-vllm-openai.json" }}
+{{- $_ := set $env "LABELER_ENGINE_CONFIG" ($engine | toJson) }}
+{{- end }}
+{{- toJson $env }}
 {{- end }}

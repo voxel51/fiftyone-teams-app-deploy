@@ -3083,7 +3083,7 @@
         },
         "tenantId": {
           "default": "",
-          "description": "With one org only: its id, the `organizationId` of its license. The org\nof calls with no user, such as builtin services. Empty with several orgs.",
+          "description": "With one org only: its id, the `organizationId` of its license. The org\nof calls with no user, such as builtin services. Empty with several orgs:\na call with no user and no org is then refused (401).",
           "title": "tenantId",
           "type": "string"
         },
@@ -3095,7 +3095,7 @@
         },
         "url": {
           "default": "",
-          "description": "URL of the inference service, such as `http://inference:8080`. Empty:\nFiftyOne does not use one.",
+          "description": "URL of the inference service, such as `http://inference:8080`. Empty:\nthe chart sets none, but a component with `FIFTYONE_INFERENCE_URL` in its\nown `env` or `secretEnv` still uses that one.",
           "title": "url",
           "type": "string"
         }

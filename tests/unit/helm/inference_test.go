@@ -131,7 +131,6 @@ func (s *inferenceTemplateTest) TestRefusesWhatCannotWork() {
 
 		s.Run(testCase.name, func() {
 			subT := s.T()
-			subT.Parallel()
 
 			options := &helm.Options{SetValues: testCase.values}
 			_, err := helm.RenderTemplateE(subT, options, s.chartPath, s.releaseName, []string{})
@@ -248,7 +247,7 @@ func (s *inferenceTemplateTest) TestSettings() {
 }
 
 func (s *inferenceTemplateTest) TestNoLabelerWithoutAnLlm() {
-	for _, template := range []string{"templates/labeler-deployment.yaml", "templates/labeler-service.yaml", "templates/labeler-networkpolicy.yaml"} {
+	for _, template := range []string{"templates/deployment-labeler.yaml", "templates/service-labeler.yaml", "templates/networkpolicy-labeler.yaml"} {
 		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: withToken(nil)}, s.chartPath, s.releaseName, []string{template})
 		s.ErrorContains(err, "could not find template "+template+" in chart", template)
 	}
@@ -265,7 +264,7 @@ func (s *inferenceTemplateTest) TestLlmBackend() {
 }
 
 func (s *inferenceTemplateTest) TestLabelerWithAnLlm() {
-	deployment := s.deployment(withLlm(nil), "templates/labeler-deployment.yaml")
+	deployment := s.deployment(withLlm(nil), "templates/deployment-labeler.yaml")
 	spec := deployment.Spec.Template.Spec
 	container := spec.Containers[0]
 	env := envOf(container)
@@ -298,13 +297,13 @@ func (s *inferenceTemplateTest) TestLabelerWithAnLlm() {
 	s.NotEmpty(deployment.Spec.Template.Annotations["checksum/token"])
 
 	var service corev1.Service
-	helm.UnmarshalK8SYaml(s.T(), s.render(withLlm(nil), "templates/labeler-service.yaml"), &service)
+	helm.UnmarshalK8SYaml(s.T(), s.render(withLlm(nil), "templates/service-labeler.yaml"), &service)
 	s.Equal("inference-labeler", service.Name)
 	s.Equal(int32(8080), service.Spec.Ports[0].Port)
 	s.Equal(deployment.Spec.Selector.MatchLabels, service.Spec.Selector)
 
 	var policy networkingv1.NetworkPolicy
-	helm.UnmarshalK8SYaml(s.T(), s.render(withLlm(nil), "templates/labeler-networkpolicy.yaml"), &policy)
+	helm.UnmarshalK8SYaml(s.T(), s.render(withLlm(nil), "templates/networkpolicy-labeler.yaml"), &policy)
 	s.Equal(deployment.Spec.Selector.MatchLabels, policy.Spec.PodSelector.MatchLabels)
 	// Every pod in this namespace, and nothing else, on the service port only
 	s.Equal([]networkingv1.PolicyType{networkingv1.PolicyTypeIngress}, policy.Spec.PolicyTypes)
@@ -325,7 +324,7 @@ func (s *inferenceTemplateTest) TestLabelerSettings() {
 		"labeler.env.LABELER_MAX_IN_FLIGHT_TESTS": "2",
 		"labeler.env.LABELER_FETCH_ALLOWED_HOSTS": `["minio.internal"]`,
 		"labeler.resources.limits.memory":         "4Gi",
-	}), "templates/labeler-deployment.yaml")
+	}), "templates/deployment-labeler.yaml")
 	container := deployment.Spec.Template.Spec.Containers[0]
 	env := envOf(container)
 
@@ -358,7 +357,7 @@ func (s *inferenceTemplateTest) TestLabelerOnChatCompletions() {
 			"backends[1].baseUrl": "https://llm.example/v1",
 		}),
 	} {
-		env := envOf(s.deployment(values, "templates/labeler-deployment.yaml").Spec.Template.Spec.Containers[0])
+		env := envOf(s.deployment(values, "templates/deployment-labeler.yaml").Spec.Template.Spec.Containers[0])
 
 		s.Equal("/app/configs/remote-vllm-openai.json", env["LABELER_CONFIG_FILE"].Value, name)
 		var overlay map[string]any
@@ -386,7 +385,7 @@ func (s *inferenceTemplateTest) TestLabelerLimitsFromTheModel() {
 
 	// The image count is the only limit: a declared contextWindow is not
 	// passed on, as the labeler's image token estimate is Gemma's
-	env := envOf(s.deployment(withLlm(nil), "templates/labeler-deployment.yaml").Spec.Template.Spec.Containers[0])
+	env := envOf(s.deployment(withLlm(nil), "templates/deployment-labeler.yaml").Spec.Template.Spec.Containers[0])
 	s.Equal(float64(64), overlayOf(env)["max_images"])
 	s.NotContains(env, "LABELER_MODEL_LIMITS")
 }
@@ -431,6 +430,14 @@ func (s *inferenceTemplateTest) TestRefusesWhatTheLabelerCannotUse() {
 		{"chatNoGeneration", withLlm(map[string]string{"backends[0].models[0].tasks[0]": "embedding"}), "model qwen3-vl of backend openai needs generation in its tasks"},
 		{"solWrongFormat", solWrongFormat, "model gpt-6-sol-responses of backend openai needs wireFormat: openai-responses"},
 		{"solNoGeneration", solNoGeneration, "model gpt-6-sol-responses of backend openai needs generation in its tasks"},
+		{"repeatedId", withLlm(map[string]string{
+			"backends[1].id":                   "openai",
+			"backends[1].kind":                 "openai",
+			"backends[1].endpoints[0].url":     "http://other:8000/v1",
+			"backends[1].models[0].name":       "other",
+			"backends[1].models[0].tasks[0]":   "generation",
+			"backends[1].models[0].wireFormat": "openai-chat",
+		}), "backends: the id openai is listed twice"},
 		{"filesWithoutSol", withLlm(map[string]string{
 			"backends[0].openaiHosted": "true",
 			"backends[0].files":        "true",
@@ -452,7 +459,7 @@ func (s *inferenceTemplateTest) TestLabelerEnvWins() {
 		},
 	}
 	var deployment appsv1.Deployment
-	helm.UnmarshalK8SYaml(s.T(), helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{"templates/labeler-deployment.yaml"}), &deployment)
+	helm.UnmarshalK8SYaml(s.T(), helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{"templates/deployment-labeler.yaml"}), &deployment)
 	env := envOf(deployment.Spec.Template.Spec.Containers[0])
 
 	s.Equal("/app/configs/mine.json", env["LABELER_CONFIG_FILE"].Value)
@@ -462,7 +469,7 @@ func (s *inferenceTemplateTest) TestLabelerEnvWins() {
 
 // Pod settings of both pods: hardened by default, scheduling from values
 func (s *inferenceTemplateTest) TestPodSettings() {
-	for _, template := range []string{"templates/deployment.yaml", "templates/labeler-deployment.yaml"} {
+	for _, template := range []string{"templates/deployment.yaml", "templates/deployment-labeler.yaml"} {
 		spec := s.deployment(withLlm(nil), template).Spec.Template.Spec
 		s.True(*spec.SecurityContext.RunAsNonRoot, template)
 		s.Equal(int64(1000), *spec.SecurityContext.RunAsUser, template)
@@ -509,7 +516,7 @@ func (s *inferenceTemplateTest) TestLabelerOnOpenAIWithFiles() {
 		// Wins over an earlier compatible backend
 		"second": withLlm(map[string]string{
 			"backends[1].kind":                 "openai",
-			"backends[1].id":                   "openai",
+			"backends[1].id":                   "openai-files",
 			"backends[1].baseUrl":              "https://api.openai.com/v1",
 			"backends[1].openaiHosted":         "true",
 			"backends[1].files":                "true",
@@ -518,7 +525,7 @@ func (s *inferenceTemplateTest) TestLabelerOnOpenAIWithFiles() {
 			"backends[1].models[0].tasks[0]":   "generation",
 		}),
 	} {
-		env := envOf(s.deployment(values, "templates/labeler-deployment.yaml").Spec.Template.Spec.Containers[0])
+		env := envOf(s.deployment(values, "templates/deployment-labeler.yaml").Spec.Template.Spec.Containers[0])
 
 		s.Equal("/app/configs/remote-gpt-6-sol.json", env["LABELER_CONFIG_FILE"].Value, name)
 		s.NotContains(env, "LABELER_ENGINE_CONFIG", name)
@@ -541,7 +548,7 @@ func (s *inferenceTemplateTest) TestRefusesAnLlmWithNoModels() {
 
 func (s *inferenceTemplateTest) TestInTheReleaseNamespace() {
 	options := &helm.Options{SetValues: withLlm(nil)}
-	for _, template := range []string{"templates/secret.yaml", "templates/deployment.yaml", "templates/service.yaml", "templates/labeler-deployment.yaml", "templates/labeler-service.yaml", "templates/labeler-networkpolicy.yaml"} {
+	for _, template := range []string{"templates/secret.yaml", "templates/deployment.yaml", "templates/service.yaml", "templates/deployment-labeler.yaml", "templates/service-labeler.yaml", "templates/networkpolicy-labeler.yaml"} {
 		output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{template}, "--namespace", s.namespace)
 		var object corev1.ConfigMap
 		helm.UnmarshalK8SYaml(s.T(), output, &object)

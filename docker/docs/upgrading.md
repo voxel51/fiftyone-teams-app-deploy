@@ -127,6 +127,16 @@ To move an existing deployment to the inference service:
 1. With an LLM, stop using `compose.agenticlabeler.yaml`.
    Its GPU worker has the same name, `agentic-labeler`,
    as the worker that runs labeler runs with the inference service.
+   First remove its containers, with the `-f` files you use today
+   and that overlay among them.
+   Leaving the overlay out of the next `up` does not stop them:
+
+   ```shell
+   docker compose -f compose.yaml <your other -f files> \
+     -f compose.agenticlabeler.yaml \
+     rm --stop --force agentic-labeler agentic-labeler-telemetry
+   ```
+
    Do not start the `agentic-labeler` service again:
    it would run on that worker.
 1. Add the model server and the inference service,

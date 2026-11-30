@@ -1,3 +1,4 @@
+---
 {{- if include "inference.labeler.enabled" . }}
 # The labeler checks the shared token, then trusts the organization its
 # callers name. Only pods in this namespace may call it as well
