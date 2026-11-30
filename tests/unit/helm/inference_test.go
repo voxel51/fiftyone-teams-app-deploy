@@ -449,6 +449,24 @@ func (s *inferenceTemplateTest) TestRefusesWhatTheLabelerCannotUse() {
 	}
 }
 
+// Two of your own backends with one id are refused, with or without the
+// shipped backend
+func (s *inferenceTemplateTest) TestRefusesARepeatedBackendId() {
+	twice := withToken(map[string]string{
+		"backends[0].kind":    "model-server",
+		"backends[0].id":      "box",
+		"backends[0].baseUrl": "http://box-a:8080",
+		"backends[1].kind":    "model-server",
+		"backends[1].id":      "box",
+		"backends[1].baseUrl": "http://box-b:8080",
+	})
+	for _, enabled := range []string{"true", "false"} {
+		twice["modelServer.enabled"] = enabled
+		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: twice}, s.chartPath, s.releaseName, []string{})
+		s.ErrorContains(err, "backends: the id box is listed twice", enabled)
+	}
+}
+
 // Values in labeler.env win over the ones the chart sets
 func (s *inferenceTemplateTest) TestLabelerEnvWins() {
 	options := &helm.Options{
