@@ -64,15 +64,17 @@ func TestHelmInference(t *testing.T) {
 			"image.tag":        inferenceapi.ModelServerTag,
 			"preload[0]":       inferenceapi.EmbeddingModel,
 			"token.value":      inferenceapi.ModelServerToken,
-			// The inference service waits 1.5 seconds for a box's GET /models
-			// and lists none of its models without an answer. Autopilot's
-			// default CPU is too little to answer that fast under load.
-			"resources.requests.cpu":    "2",
-			"resources.requests.memory": "4Gi",
 		},
 	}
 	defer helm.Delete(t, modelServerOptions, modelServerRelease, true)
 	helm.Install(t, modelServerOptions, modelServerChart, modelServerRelease)
+	defer logPods(t, kubectlOptions, "app.kubernetes.io/name=fiftyone-model-server")
+
+	// The image is large and the box downloads its weights before it is
+	// ready. An inference service that starts before then and reaches the box
+	// at a fixed URL, from modelServer.name and replicas, never lists the
+	// box's models.
+	k8s.WaitUntilPodAvailable(t, kubectlOptions, modelServerRelease+"-0", 90, 10*time.Second)
 
 	releases := []struct {
 		name   string
@@ -115,10 +117,6 @@ func TestHelmInference(t *testing.T) {
 		helm.Install(t, options, inferenceChart, release.name)
 	}
 
-	defer logPods(t, kubectlOptions, "app.kubernetes.io/name=fiftyone-model-server")
-
-	// The image is large and the box downloads its weights before it is ready
-	k8s.WaitUntilPodAvailable(t, kubectlOptions, modelServerRelease+"-0", 90, 10*time.Second)
 	for _, release := range releases {
 		k8s.WaitUntilDeploymentAvailable(t, kubectlOptions, release.name, 60, 5*time.Second)
 	}
