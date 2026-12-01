@@ -32,7 +32,7 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- if and .Values.token.value (not .Values.token.secretName) }}
         # The token is read at start only
-        checksum/token: {{ .Values.token.value | sha256sum }}
+        checksum/token: {{ .Values.token.value | toString | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}

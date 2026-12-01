@@ -552,6 +552,10 @@ func (s *modelServerTemplateTest) TestOptionalToken() {
 	s.Equal("model-server-token", token.ValueFrom.SecretKeyRef.Name)
 	s.Equal("token", token.ValueFrom.SecretKeyRef.Key)
 
+	// A token of digits, which --set reads as a number, stays the same text
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{"token.value": "123456"}), "templates/secret.yaml"), &secret)
+	s.Equal("123456", secret.StringData["token"])
+
 	// From your own Secret, which the chart does not create
 	token = tokenOf(map[string]string{"token.secretName": "mine", "token.value": "ignored-value"})
 	s.Equal("mine", token.ValueFrom.SecretKeyRef.Name)

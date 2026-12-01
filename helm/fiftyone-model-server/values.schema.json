@@ -413,8 +413,12 @@
         "value": {
           "default": "",
           "description": "The token. When `token.secretName` is empty, the chart creates the\nSecret `\u003cname\u003e-token` from it. If both are empty, the box checks no token.",
+          "required": [],
           "title": "value",
-          "type": "string"
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [],

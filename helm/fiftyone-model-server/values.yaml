@@ -157,6 +157,9 @@ token:
   # `Authorization: Bearer <token>`, including `/metrics`. Give the same
   # Secret to the fiftyone-inference chart in `modelServer.tokenSecret`.
   secretName: ""
+  # @schema
+  # type: ["string", "integer"]
+  # @schema
   # -- The token. When `token.secretName` is empty, the chart creates the
   # Secret `<name>-token` from it. If both are empty, the box checks no token.
   value: ""
