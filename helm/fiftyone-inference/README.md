@@ -427,13 +427,17 @@ Kubernetes: `>=1.31-0`
 | networkPolicy.enabled | bool | `true` | Admit only `networkPolicy.from` to the inference service and the labeler. Both trust the organization their callers name, so leave this on unless the cluster doesn't enforce NetworkPolicies. |
 | networkPolicy.from | list | `[{"podSelector":{}}]` | NetworkPolicy peers that can call the inference service and the labeler. By default, every pod in this namespace, which includes FiftyOne Enterprise and its delegated operator jobs when they run here. For FiftyOne Enterprise in another namespace, add a peer with a `namespaceSelector` for it. |
 | nodeSelector | object | `{}` | Node selector of both pods. |
-| podSecurityContext | object | `{}` | Pod security context of both pods, added to `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp profile. You can't set those to false or 0. |
+| podSecurityContext | object | `{"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod security context of both pods. [Reference][security-context]. UID/GID 1000 matches the images. The defaults satisfy the Pod Security Standard `restricted`. Your values merge into these. To drop a default, set it to `null`. |
 | resources | object | `{"limits":{},"requests":{}}` | Inference service container resources. |
 | secretEnv | object | `{}` | Environment variables of the inference service from existing Secrets, such as the LLM token a backend's `auth.tokenEnv` names. |
-| securityContext | object | `{}` | Container security context of both pods, added to `allowPrivilegeEscalation: false` and dropping all capabilities. |
+| securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}` | Container security context of both pods. [Reference][container-security-context]. The defaults satisfy the Pod Security Standard `restricted`. Your values merge into these. To drop a default, set it to `null`. |
 | sharedToken.secretName | string | `""` | Existing Secret that contains the shared token under the key `token`. Every caller sends this token, including FiftyOne Enterprise and the labeler. |
 | sharedToken.value | string | `""` | The shared token. When `sharedToken.secretName` is empty, the chart creates the Secret `<release>-token` from it. Use at least 32 characters, or the service won't start. Generate one with `openssl rand -hex 32`. |
 | storeMode | string | `"memory"` | Where the catalog and per organization model settings live. `memory` loses the settings at restart. `mongo` needs `MONGO_URI` in `secretEnv`. |
 | tolerations | list | `[]` | Tolerations of both pods, for tainted nodes for example. |
 
 <!-- markdownlint-enable MD060 -->
+
+<!-- Reference Links -->
+[container-security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
+[security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/

@@ -570,7 +570,9 @@ func (s *inferenceTemplateTest) TestPodSettings() {
 		s.Nil(spec.Affinity, template)
 
 		spec = s.deployment(withLlm(map[string]string{
-			"podSecurityContext.runAsNonRoot":        "false",
+			// A platform that assigns its own UID and GID, such as OpenShift
+			"podSecurityContext.runAsUser":           "null",
+			"podSecurityContext.runAsGroup":          "null",
 			"podSecurityContext.fsGroup":             "1000",
 			"securityContext.readOnlyRootFilesystem": "true",
 			"nodeSelector.pool":                      "cpu",
@@ -581,11 +583,15 @@ func (s *inferenceTemplateTest) TestPodSettings() {
 			"imagePullSecrets[0].name": "registry",
 			"image.pullPolicy":         "Always",
 		}), template).Spec.Template.Spec
-		// Never root, whatever the values say
+		// Your values merge into the defaults, and null drops one
+		s.Nil(spec.SecurityContext.RunAsUser, template)
+		s.Nil(spec.SecurityContext.RunAsGroup, template)
 		s.True(*spec.SecurityContext.RunAsNonRoot, template)
+		s.Equal(corev1.SeccompProfileTypeRuntimeDefault, spec.SecurityContext.SeccompProfile.Type, template)
 		s.Equal(int64(1000), *spec.SecurityContext.FSGroup, template)
 		s.True(*spec.Containers[0].SecurityContext.ReadOnlyRootFilesystem, template)
 		s.False(*spec.Containers[0].SecurityContext.AllowPrivilegeEscalation, template)
+		s.Equal([]corev1.Capability{"ALL"}, spec.Containers[0].SecurityContext.Capabilities.Drop, template)
 		s.Equal("cpu", spec.NodeSelector["pool"], template)
 		s.Equal("dedicated", spec.Tolerations[0].Key, template)
 		s.Equal("pool", spec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[0].MatchExpressions[0].Key, template)

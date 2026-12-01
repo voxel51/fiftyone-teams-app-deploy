@@ -184,14 +184,26 @@ networkPolicy:
   from:
     - podSelector: {}
 
-# -- Pod security context of both pods, added to `runAsNonRoot: true`,
-# `runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp
-# profile. You can't set those to false or 0.
-podSecurityContext: {}
+# -- Pod security context of both pods. [Reference][security-context].
+# UID/GID 1000 matches the images. The defaults satisfy the Pod Security
+# Standard `restricted`. Your values merge into these. To drop a default,
+# set it to `null`.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
 
-# -- Container security context of both pods, added to
-# `allowPrivilegeEscalation: false` and dropping all capabilities.
-securityContext: {}
+# -- Container security context of both pods.
+# [Reference][container-security-context]. The defaults satisfy the Pod
+# Security Standard `restricted`. Your values merge into these. To drop a
+# default, set it to `null`.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 # -- Node selector of both pods.
 nodeSelector: {}

@@ -237,7 +237,36 @@
       "type": "object"
     },
     "podSecurityContext": {
-      "description": "Pod security context of both pods, added to `runAsNonRoot: true`,\n`runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp\nprofile. You can't set those to false or 0.",
+      "description": "Pod security context of both pods. [Reference][security-context].\nUID/GID 1000 matches the images. The defaults satisfy the Pod Security\nStandard `restricted`. Your values merge into these. To drop a default,\nset it to `null`.",
+      "properties": {
+        "runAsGroup": {
+          "default": 1000,
+          "title": "runAsGroup",
+          "type": "integer"
+        },
+        "runAsNonRoot": {
+          "default": true,
+          "title": "runAsNonRoot",
+          "type": "boolean"
+        },
+        "runAsUser": {
+          "default": 1000,
+          "title": "runAsUser",
+          "type": "integer"
+        },
+        "seccompProfile": {
+          "properties": {
+            "type": {
+              "default": "RuntimeDefault",
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "seccompProfile",
+          "type": "object"
+        }
+      },
       "required": [],
       "title": "podSecurityContext",
       "type": "object"
@@ -268,7 +297,33 @@
       "type": "object"
     },
     "securityContext": {
-      "description": "Container security context of both pods, added to\n`allowPrivilegeEscalation: false` and dropping all capabilities.",
+      "description": "Container security context of both pods.\n[Reference][container-security-context]. The defaults satisfy the Pod\nSecurity Standard `restricted`. Your values merge into these. To drop a\ndefault, set it to `null`.",
+      "properties": {
+        "allowPrivilegeEscalation": {
+          "default": false,
+          "title": "allowPrivilegeEscalation",
+          "type": "boolean"
+        },
+        "capabilities": {
+          "properties": {
+            "drop": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  }
+                ],
+                "required": []
+              },
+              "title": "drop",
+              "type": "array"
+            }
+          },
+          "required": [],
+          "title": "capabilities",
+          "type": "object"
+        }
+      },
       "required": [],
       "title": "securityContext",
       "type": "object"
