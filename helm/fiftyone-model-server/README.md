@@ -255,7 +255,7 @@ Kubernetes: `>=1.31-0`
 | token.value | string | `""` | The token. When `token.secretName` is empty, the chart creates the Secret `<name>-token` from it. If both are empty, the box checks no token. |
 | tolerations | list | `[]` | Tolerations, for tainted GPU nodes for example. |
 | weights.persistence.enabled | bool | `false` | Keep downloaded weights on a PersistentVolumeClaim per pod. Then a restart doesn't download them again, and they don't fill the node's disk. When off, the chart uses an emptyDir. |
-| weights.persistence.existingClaim | string | `nil` | Existing claim to use instead of a claim per pod. Use it only with `replicas: 1`, because pods can't share a ReadWriteOnce claim. |
+| weights.persistence.existingClaim | string | `nil` | Existing claim to use instead of a claim per pod. Needs `enabled`. Use it only with `replicas: 1`, because pods can't share a ReadWriteOnce claim. |
 | weights.persistence.size | string | `"30Gi"` | Size of the created claim. |
 | weights.persistence.storageClass | string | `nil` | Storage class of the created claim. Empty uses the cluster default. |
 | weights.sizeLimit | string | `nil` | emptyDir size limit, when persistence is off. |

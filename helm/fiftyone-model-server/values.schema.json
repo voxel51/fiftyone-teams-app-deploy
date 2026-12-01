@@ -445,7 +445,7 @@
             },
             "existingClaim": {
               "default": "",
-              "description": "(string) Existing claim to use instead of a claim per pod. Use it\nonly with `replicas: 1`, because pods can't share a ReadWriteOnce claim.",
+              "description": "(string) Existing claim to use instead of a claim per pod. Needs\n`enabled`. Use it only with `replicas: 1`, because pods can't share a\nReadWriteOnce claim.",
               "required": [],
               "title": "existingClaim",
               "type": [

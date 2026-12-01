@@ -106,6 +106,11 @@ func (s *modelServerTemplateTest) TestRefusesWhatCannotWork() {
 			"drain.terminationGracePeriodSeconds must be longer than drain.preStopSeconds",
 		},
 		{
+			"claimWithPersistenceOff",
+			minimal(map[string]string{"weights.persistence.existingClaim": "mine"}),
+			"weights.persistence.existingClaim needs weights.persistence.enabled",
+		},
+		{
 			"envSetsThePort",
 			minimal(map[string]string{"env.MODEL_SERVER_PORT": "9090"}),
 			"env.MODEL_SERVER_PORT: the chart sets this variable",

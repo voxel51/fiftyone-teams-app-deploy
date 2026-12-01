@@ -201,8 +201,9 @@ weights:
     # @schema
     # type: ["string", "null"]
     # @schema
-    # -- (string) Existing claim to use instead of a claim per pod. Use it
-    # only with `replicas: 1`, because pods can't share a ReadWriteOnce claim.
+    # -- (string) Existing claim to use instead of a claim per pod. Needs
+    # `enabled`. Use it only with `replicas: 1`, because pods can't share a
+    # ReadWriteOnce claim.
     existingClaim:
     # @schema
     # type: ["string", "null"]
