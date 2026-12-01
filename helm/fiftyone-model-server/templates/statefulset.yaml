@@ -42,8 +42,10 @@ spec:
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      # No chart version: a new one would restart every box, and each reloads
+      # its models
       labels:
-        {{- include "model-server.labels" . | nindent 8 }}
+        {{- include "model-server.selectorLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
       {{- with .Values.serviceAccountName }}

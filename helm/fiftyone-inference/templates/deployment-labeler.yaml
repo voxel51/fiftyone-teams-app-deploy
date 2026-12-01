@@ -23,8 +23,8 @@ spec:
       annotations:
         checksum/token: {{ . | trim | sha256sum }}
       {{- end }}
+      # No chart version, so a new chart version alone restarts nothing
       labels:
-        {{- include "inference.chartLabels" . | nindent 8 }}
         {{- include "inference.labeler.selectorLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false

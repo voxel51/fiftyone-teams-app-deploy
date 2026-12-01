@@ -202,6 +202,8 @@ func (s *inferenceTemplateTest) TestLicenseModeWithTheModelServer() {
 
 	// The fiftyone-model-server chart admits callers with this label
 	s.Equal("inference", deployment.Spec.Template.Labels["app"])
+	// No chart version, so a new chart version alone restarts nothing
+	s.NotContains(deployment.Spec.Template.Labels, "helm.sh/chart")
 	s.Equal("/healthz", container.LivenessProbe.HTTPGet.Path)
 	s.Equal("/readyz", container.ReadinessProbe.HTTPGet.Path)
 	s.Equal(int64(10), container.Lifecycle.PreStop.Sleep.Seconds)
@@ -274,6 +276,7 @@ func (s *inferenceTemplateTest) TestLabelerWithAnLlm() {
 	env := envOf(container)
 
 	s.Equal("inference-labeler", deployment.Name)
+	s.NotContains(deployment.Spec.Template.Labels, "helm.sh/chart")
 	s.Equal(int32(1), *deployment.Spec.Replicas)
 	s.Equal("voxel51/agentic-labeler-cpu:v2.28.0", container.Image)
 	s.Equal("shared", env["LABELER_SERVICE_MODE"].Value)

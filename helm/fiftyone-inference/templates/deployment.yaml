@@ -20,8 +20,8 @@ spec:
         # The token is read at start only
         checksum/token: {{ . | trim | sha256sum }}
       {{- end }}
+      # No chart version, so a new chart version alone restarts nothing
       labels:
-        {{- include "inference.chartLabels" . | nindent 8 }}
         {{- include "inference.selectorLabels" . | nindent 8 }}
         # The fiftyone-model-server chart admits callers with this label
         app: inference

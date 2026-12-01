@@ -607,6 +607,10 @@ func (s *modelServerTemplateTest) TestRollsWhenTheSettingsChange() {
 	output := helm.RenderTemplate(s.T(), &helm.Options{SetValues: minimal(nil)}, s.chartPath, "other-release", []string{"templates/statefulset.yaml"})
 	helm.UnmarshalK8SYaml(s.T(), output, &other)
 	s.Equal(checksum(minimal(nil)), other.Spec.Template.Annotations["checksum/config"])
+
+	// Nor does a new chart version: the pods carry none
+	s.NotContains(other.Spec.Template.Labels, "helm.sh/chart")
+	s.Equal(other.Spec.Selector.MatchLabels, other.Spec.Template.Labels)
 }
 
 // An optional bearer token, from a Secret
