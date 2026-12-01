@@ -67,6 +67,7 @@ func TestDockerComposeModelServer(t *testing.T) {
 		require.Equal(t, "", *service.Environment["MODEL_SERVER_TOKEN"])
 		require.Equal(t, "registry.example/model-server:v1", service.Image)
 		require.Equal(t, "always", service.Restart)
+		require.Equal(t, "10m0s", service.StopGracePeriod.String())
 		require.Equal(t, `["siglip-base-patch16-224-torch"]`, *service.Environment["MODEL_SERVER_PRELOAD"])
 		require.Equal(t, "8080", *service.Environment["MODEL_SERVER_PORT"])
 		// The server reads an empty list as any, and fails on an empty string

@@ -63,6 +63,9 @@ services:
     ports:
       - ${MODEL_SERVER_BIND_ADDRESS:-127.0.0.1}:${MODEL_SERVER_BIND_PORT:-8080}:8080
     restart: always
+    # Time for the runs in flight to finish, including video propagations,
+    # before Docker stops the container
+    stop_grace_period: 600s
     volumes:
       - model-weights:/models
 
