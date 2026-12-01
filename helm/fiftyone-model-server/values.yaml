@@ -272,10 +272,13 @@ serviceAccountName:
 # -- Pod annotations.
 podAnnotations: {}
 
-# -- Pod security context.
+# -- Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`,
+# `runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp
+# profile. You can't set those to false or 0.
 podSecurityContext: {}
 
-# -- Container security context.
+# -- Container security context, added to `allowPrivilegeEscalation: false`
+# and dropping all capabilities.
 securityContext: {}
 
 # -- Node selector, for GPU nodes for example.

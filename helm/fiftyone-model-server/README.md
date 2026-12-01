@@ -101,6 +101,13 @@ so a box can run in a separate GPU cluster.
     `kubectl delete statefulset <name> --cascade=orphan`,
     then upgrade.
     Existing claims keep their old size until you resize them yourself.
+- **Not root.**
+  The pods run as user and group 1000,
+  with no privilege escalation and no Linux capabilities,
+  whatever user the image names.
+  `fsGroup: 1000` lets them write the weights volume.
+  You can add to `podSecurityContext` and `securityContext`,
+  but you can't turn these settings off.
 - **GPU.**
   `gpu.enabled` requests `gpu.count` GPUs.
   Use `nodeSelector` and `tolerations` to place pods on your GPU nodes.
@@ -240,11 +247,11 @@ Kubernetes: `>=1.31-0`
 | networkPolicy.from | list | `[{"podSelector":{"matchLabels":{"app":"inference"}}}]` | NetworkPolicy peers that can call the box. By default, the inference service's pods in this namespace. For an inference service in another namespace, add a `namespaceSelector` to the peer. With a LoadBalancer, the policy also admits `service.loadBalancerSourceRanges`. |
 | nodeSelector | object | `{}` | Node selector, for GPU nodes for example. |
 | podAnnotations | object | `{}` | Pod annotations. |
-| podSecurityContext | object | `{}` | Pod security context. |
+| podSecurityContext | object | `{}` | Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp profile. You can't set those to false or 0. |
 | preload | list | `[]` | Zoo models to load at startup. Required, because `/readyz` answers 503 until the box loads a model. With none, the pod never becomes Ready. List the models that the inference service sends to this box. |
 | replicas | int | `1` | Number of model server pods. Each pod is its own box, with its own Service `<name>-<i>` at `http://<name>-<i>:8080`, where i starts at 0. Give the inference chart the same `modelServer.replicas`, or list every URL in its `modelServer.urls`. The chart ignores this with `autoscaling.enabled`. |
 | resources | object | `{"limits":{},"requests":{}}` | Container resources. With `gpu.enabled`, `nvidia.com/gpu` is set to `gpu.count` in requests and limits. |
-| securityContext | object | `{}` | Container security context. |
+| securityContext | object | `{}` | Container security context, added to `allowPrivilegeEscalation: false` and dropping all capabilities. |
 | service.annotations | object | `{}` | Service annotations, such as `networking.gke.io/load-balancer-type: Internal`. |
 | service.externalTrafficPolicy | string | `"Local"` | `externalTrafficPolicy` of a LoadBalancer. `Local` keeps the caller's address, which the NetworkPolicy needs to admit callers by range. |
 | service.loadBalancerSourceRanges | list | `[]` | Source ranges a LoadBalancer admits, such as the calling cluster's pod range. Without a `token`, the model server checks no token, so these ranges are its only access control. The NetworkPolicy admits the same ranges. |

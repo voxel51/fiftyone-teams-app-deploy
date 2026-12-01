@@ -250,7 +250,7 @@ func (s *modelServerTemplateTest) TestPodSettings() {
 		"serviceAccountName":                     "model-server",
 		"imagePullSecrets[0].name":               "registry",
 		"podAnnotations.team":                    "inference",
-		"podSecurityContext.fsGroup":             "1000",
+		"podSecurityContext.fsGroup":             "2000",
 		"securityContext.readOnlyRootFilesystem": "false",
 		"affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key":      "gpu",
 		"affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator": "Exists",
@@ -262,11 +262,39 @@ func (s *modelServerTemplateTest) TestPodSettings() {
 	s.Equal("model-server", spec.ServiceAccountName)
 	s.Equal("registry", spec.ImagePullSecrets[0].Name)
 	s.Equal("inference", deployment.Spec.Template.Annotations["team"])
-	s.Equal(int64(1000), *spec.SecurityContext.FSGroup)
+	s.Equal(int64(2000), *spec.SecurityContext.FSGroup)
 	s.False(*spec.Containers[0].SecurityContext.ReadOnlyRootFilesystem)
+	// Added to the chart's own, which stay
+	s.True(*spec.SecurityContext.RunAsNonRoot)
+	s.False(*spec.Containers[0].SecurityContext.AllowPrivilegeEscalation)
 	s.Equal("gpu", spec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[0].MatchExpressions[0].Key)
 	// gpu.count wins over a count set in resources
 	s.Equal(resource.MustParse("1"), spec.Containers[0].Resources.Limits["nvidia.com/gpu"])
+}
+
+// Not root, with no privilege escalation and no capabilities, whatever user
+// the image names. Setting the chart's own to false or 0 changes nothing.
+func (s *modelServerTemplateTest) TestNotRoot() {
+	for name, values := range map[string]map[string]string{
+		"defaults": nil,
+		"turnedOff": {
+			"podSecurityContext.runAsNonRoot":          "false",
+			"podSecurityContext.runAsUser":             "0",
+			"securityContext.allowPrivilegeEscalation": "false",
+		},
+	} {
+		var set appsv1.StatefulSet
+		helm.UnmarshalK8SYaml(s.T(), s.render(minimal(values), "templates/statefulset.yaml"), &set)
+		pod := set.Spec.Template.Spec.SecurityContext
+		s.True(*pod.RunAsNonRoot, name)
+		s.Equal(int64(1000), *pod.RunAsUser, name)
+		s.Equal(int64(1000), *pod.RunAsGroup, name)
+		s.Equal(int64(1000), *pod.FSGroup, name)
+		s.Equal(corev1.SeccompProfileTypeRuntimeDefault, pod.SeccompProfile.Type, name)
+		container := set.Spec.Template.Spec.Containers[0].SecurityContext
+		s.False(*container.AllowPrivilegeEscalation, name)
+		s.Equal([]corev1.Capability{"ALL"}, container.Capabilities.Drop, name)
+	}
 }
 
 func (s *modelServerTemplateTest) TestInTheReleaseNamespace() {

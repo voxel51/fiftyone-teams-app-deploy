@@ -300,7 +300,7 @@
       "type": "object"
     },
     "podSecurityContext": {
-      "description": "Pod security context.",
+      "description": "Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`,\n`runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp\nprofile. You can't set those to false or 0.",
       "required": [],
       "title": "podSecurityContext",
       "type": "object"
@@ -340,7 +340,7 @@
       "type": "object"
     },
     "securityContext": {
-      "description": "Container security context.",
+      "description": "Container security context, added to `allowPrivilegeEscalation: false`\nand dropping all capabilities.",
       "required": [],
       "title": "securityContext",
       "type": "object"

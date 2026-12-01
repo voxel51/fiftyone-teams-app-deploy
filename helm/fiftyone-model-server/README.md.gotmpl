@@ -98,6 +98,13 @@ so a box can run in a separate GPU cluster.
     `kubectl delete statefulset <name> --cascade=orphan`,
     then upgrade.
     Existing claims keep their old size until you resize them yourself.
+- **Not root.**
+  The pods run as user and group 1000,
+  with no privilege escalation and no Linux capabilities,
+  whatever user the image names.
+  `fsGroup: 1000` lets them write the weights volume.
+  You can add to `podSecurityContext` and `securityContext`,
+  but you can't turn these settings off.
 - **GPU.**
   `gpu.enabled` requests `gpu.count` GPUs.
   Use `nodeSelector` and `tolerations` to place pods on your GPU nodes.
