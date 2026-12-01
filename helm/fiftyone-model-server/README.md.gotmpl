@@ -104,6 +104,14 @@ so a box can run in a separate GPU cluster.
 - **GPU.**
   `gpu.enabled` requests `gpu.count` GPUs.
   Use `nodeSelector` and `tolerations` to place pods on your GPU nodes.
+  On GKE Autopilot with a compute class,
+  set only the `cloud.google.com/compute-class` node selector,
+  not a `cloud.google.com/gke-accelerator` one.
+  On any cluster, `gpu.enabled` sets `LD_LIBRARY_PATH`
+  to `/usr/local/nvidia/lib64`, where GKE mounts the NVIDIA driver.
+  It replaces any `LD_LIBRARY_PATH` the image sets.
+  To use another path, set `env.LD_LIBRARY_PATH`.
+  To drop it, set it to `null`.
   Small models such as SigLIP work on CPU.
   SAM2 and video models are too slow on CPU
   for the inference service's timeouts.

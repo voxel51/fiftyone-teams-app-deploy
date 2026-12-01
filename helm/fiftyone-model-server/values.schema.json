@@ -175,7 +175,7 @@
         },
         "enabled": {
           "default": false,
-          "description": "Request GPUs. Off runs on CPU, which is enough for small models such\nas SigLIP and too slow for SAM2 or video.",
+          "description": "Request GPUs. Off runs on CPU, which is enough for small models such\nas SigLIP and too slow for SAM2 or video. On also sets `LD_LIBRARY_PATH`\nto GKE's NVIDIA driver path, unless `env.LD_LIBRARY_PATH` is set.",
           "title": "enabled",
           "type": "boolean"
         }
