@@ -172,10 +172,17 @@ labeler:
     #   memory: 4Gi
 
 networkPolicy:
-  # -- Admit only pods in this namespace to the inference service. The
-  # service trusts the organization its callers name, so leave this on
+  # -- Admit only `networkPolicy.from` to the inference service and the
+  # labeler. Both trust the organization their callers name, so leave this on
   # unless the cluster doesn't enforce NetworkPolicies.
   enabled: true
+  # -- NetworkPolicy peers that can call the inference service and the
+  # labeler. By default, every pod in this namespace, which includes FiftyOne
+  # Enterprise and its delegated operator jobs when they run here. For
+  # FiftyOne Enterprise in another namespace, add a peer with a
+  # `namespaceSelector` for it.
+  from:
+    - podSelector: {}
 
 # -- Pod security context of both pods, added to `runAsNonRoot: true`,
 # `runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp

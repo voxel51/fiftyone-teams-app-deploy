@@ -148,12 +148,16 @@ Install this chart in the same namespace as FiftyOne Enterprise.
 - **Service and labeler access.**
   The inference service and the labeler check the shared token,
   then trust the organization their callers name.
-  A NetworkPolicy for each also admits only pods in this namespace.
-  So every FiftyOne Enterprise pod that calls them
-  must run in this namespace,
+  A NetworkPolicy for each also admits only `networkPolicy.from`,
+  which by default is every pod in this namespace.
+  FiftyOne Enterprise sends work to both,
+  so every pod that calls them must be admitted,
   including delegated operator jobs.
+  For FiftyOne Enterprise in another namespace,
+  add a peer with a `namespaceSelector` for it
+  to `networkPolicy.from`.
   Set `networkPolicy.enabled: false`
-  to turn off the inference service's policy.
+  to turn off both policies.
 - **Model server token.**
   When the fiftyone-model-server release sets a `token`,
   set `modelServer.tokenSecret` to the same Secret (key `token`).
@@ -420,7 +424,8 @@ Kubernetes: `>=1.31-0`
 | modelServer.replicas | int | `1` | The model server release's `replicas`. The service then reaches one box per pod at `http://<name>-<i>:8080`, where i starts at 0. |
 | modelServer.tokenSecret | string | `""` | Existing Secret that contains the model servers' bearer token under the key `token`. Use the fiftyone-model-server chart's token Secret: `<name>-token` when it sets `token.value`, or your own Secret. Leave it empty when the model servers check no token. |
 | modelServer.urls | list | `[]` | One URL per model server box. When set, the service uses these instead of `name` and `replicas`. Use it for model servers in another namespace or cluster. |
-| networkPolicy.enabled | bool | `true` | Admit only pods in this namespace to the inference service. The service trusts the organization its callers name, so leave this on unless the cluster doesn't enforce NetworkPolicies. |
+| networkPolicy.enabled | bool | `true` | Admit only `networkPolicy.from` to the inference service and the labeler. Both trust the organization their callers name, so leave this on unless the cluster doesn't enforce NetworkPolicies. |
+| networkPolicy.from | list | `[{"podSelector":{}}]` | NetworkPolicy peers that can call the inference service and the labeler. By default, every pod in this namespace, which includes FiftyOne Enterprise and its delegated operator jobs when they run here. For FiftyOne Enterprise in another namespace, add a peer with a `namespaceSelector` for it. |
 | nodeSelector | object | `{}` | Node selector of both pods. |
 | podSecurityContext | object | `{}` | Pod security context of both pods, added to `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp profile. You can't set those to false or 0. |
 | resources | object | `{"limits":{},"requests":{}}` | Inference service container resources. |

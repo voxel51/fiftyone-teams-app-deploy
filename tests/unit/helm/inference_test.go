@@ -337,8 +337,26 @@ func (s *inferenceTemplateTest) TestOnlyThisNamespaceCallsTheService() {
 	s.Nil(policy.Spec.Ingress[0].From[0].NamespaceSelector)
 	s.Equal(int32(8080), policy.Spec.Ingress[0].Ports[0].Port.IntVal)
 
-	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: withToken(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{"templates/networkpolicy.yaml"})
-	s.ErrorContains(err, "could not find template")
+	// FiftyOne Enterprise in another namespace, for both policies
+	other := &helm.Options{SetValues: withLlm(nil), SetJsonValues: map[string]string{
+		"networkPolicy.from": `[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"fiftyone"}}}]`,
+	}}
+	for _, template := range []string{"templates/networkpolicy.yaml", "templates/networkpolicy-labeler.yaml"} {
+		helm.UnmarshalK8SYaml(s.T(), helm.RenderTemplate(s.T(), other, s.chartPath, s.releaseName, []string{template}), &policy)
+		s.Len(policy.Spec.Ingress[0].From, 1, template)
+		s.Equal("fiftyone", policy.Spec.Ingress[0].From[0].NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"], template)
+	}
+
+	// An empty list would admit everyone
+	empty := &helm.Options{SetValues: withLlm(nil), SetJsonValues: map[string]string{"networkPolicy.from": "[]"}}
+	_, err := helm.RenderTemplateE(s.T(), empty, s.chartPath, s.releaseName, []string{})
+	s.ErrorContains(err, "networkPolicy.from is required")
+
+	// Off, neither policy renders
+	for _, template := range []string{"templates/networkpolicy.yaml", "templates/networkpolicy-labeler.yaml"} {
+		_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: withLlm(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{template})
+		s.ErrorContains(err, "could not find template", template)
+	}
 }
 
 // env, secretEnv and labeler.env can't replace the variables the chart sets

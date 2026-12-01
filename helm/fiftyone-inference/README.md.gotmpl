@@ -145,12 +145,16 @@ Install this chart in the same namespace as FiftyOne Enterprise.
 - **Service and labeler access.**
   The inference service and the labeler check the shared token,
   then trust the organization their callers name.
-  A NetworkPolicy for each also admits only pods in this namespace.
-  So every FiftyOne Enterprise pod that calls them
-  must run in this namespace,
+  A NetworkPolicy for each also admits only `networkPolicy.from`,
+  which by default is every pod in this namespace.
+  FiftyOne Enterprise sends work to both,
+  so every pod that calls them must be admitted,
   including delegated operator jobs.
+  For FiftyOne Enterprise in another namespace,
+  add a peer with a `namespaceSelector` for it
+  to `networkPolicy.from`.
   Set `networkPolicy.enabled: false`
-  to turn off the inference service's policy.
+  to turn off both policies.
 - **Model server token.**
   When the fiftyone-model-server release sets a `token`,
   set `modelServer.tokenSecret` to the same Secret (key `token`).

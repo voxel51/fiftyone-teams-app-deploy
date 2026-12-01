@@ -200,9 +200,30 @@
       "properties": {
         "enabled": {
           "default": true,
-          "description": "Admit only pods in this namespace to the inference service. The\nservice trusts the organization its callers name, so leave this on\nunless the cluster doesn't enforce NetworkPolicies.",
+          "description": "Admit only `networkPolicy.from` to the inference service and the\nlabeler. Both trust the organization their callers name, so leave this on\nunless the cluster doesn't enforce NetworkPolicies.",
           "title": "enabled",
           "type": "boolean"
+        },
+        "from": {
+          "description": "NetworkPolicy peers that can call the inference service and the\nlabeler. By default, every pod in this namespace, which includes FiftyOne\nEnterprise and its delegated operator jobs when they run here. For\nFiftyOne Enterprise in another namespace, add a peer with a\n`namespaceSelector` for it.",
+          "items": {
+            "anyOf": [
+              {
+                "properties": {
+                  "podSelector": {
+                    "required": [],
+                    "title": "podSelector",
+                    "type": "object"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              }
+            ],
+            "required": []
+          },
+          "title": "from",
+          "type": "array"
         }
       },
       "required": [],
