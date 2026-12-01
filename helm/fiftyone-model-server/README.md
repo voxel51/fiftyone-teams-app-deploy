@@ -126,6 +126,7 @@ It keeps the count between `autoscaling.minReplicas`
 and `autoscaling.maxReplicas`.
 By default, it scales on CPU use,
 so set a CPU request in `resources`.
+Without one, the chart refuses to render.
 To scale on other metrics, set `autoscaling.metrics`.
 
 Point the inference chart at the pods by DNS

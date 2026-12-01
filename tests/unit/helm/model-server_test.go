@@ -300,6 +300,7 @@ func (s *modelServerTemplateTest) TestAutoscaling() {
 		"autoscaling.minReplicas": "2",
 		"autoscaling.maxReplicas": "5",
 		"replicas":                "1",
+		"resources.requests.cpu":  "4",
 	})
 	var set appsv1.StatefulSet
 	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/statefulset.yaml"), &set)
@@ -315,8 +316,13 @@ func (s *modelServerTemplateTest) TestAutoscaling() {
 	s.Equal(corev1.ResourceCPU, hpa.Spec.Metrics[0].Resource.Name)
 	s.Equal(int32(70), *hpa.Spec.Metrics[0].Resource.Target.AverageUtilization)
 
-	// Metrics of its own replace CPU
-	custom := &helm.Options{SetValues: values, SetJsonValues: map[string]string{
+	// The default CPU target needs a CPU request to measure against
+	noRequest := minimal(map[string]string{"autoscaling.enabled": "true"})
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: noRequest}, s.chartPath, s.releaseName, []string{})
+	s.ErrorContains(err, "autoscaling.targetCPUUtilizationPercentage needs a CPU request")
+
+	// Metrics of its own replace CPU, and need no CPU request
+	custom := &helm.Options{SetValues: noRequest, SetJsonValues: map[string]string{
 		"autoscaling.metrics": `[{"type":"Pods","pods":{"metric":{"name":"busy_runs"},"target":{"type":"AverageValue","averageValue":"2"}}}]`,
 	}}
 	var own autoscalingv2.HorizontalPodAutoscaler
@@ -325,12 +331,13 @@ func (s *modelServerTemplateTest) TestAutoscaling() {
 	s.Equal("busy_runs", own.Spec.Metrics[0].Pods.Metric.Name)
 
 	// Off, none is rendered
-	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(nil)}, s.chartPath, s.releaseName, []string{"templates/hpa.yaml"})
+	_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(nil)}, s.chartPath, s.releaseName, []string{"templates/hpa.yaml"})
 	s.ErrorContains(err, "could not find template")
 
 	// Not a load balancer per pod it may start
 	lb := minimal(map[string]string{
 		"autoscaling.enabled":                 "true",
+		"resources.requests.cpu":              "4",
 		"service.type":                        "LoadBalancer",
 		"service.loadBalancerSourceRanges[0]": "10.0.0.0/8",
 	})
