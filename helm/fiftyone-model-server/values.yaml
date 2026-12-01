@@ -259,8 +259,8 @@ service:
 
 networkPolicy:
   # -- Admit only `networkPolicy.from` to the box. Without a `token`, the
-  # model server checks no token. So leave this on unless the cluster doesn't
-  # enforce NetworkPolicies.
+  # model server checks no token, so the chart refuses to turn this off
+  # unless you set a token.
   enabled: true
   # -- NetworkPolicy peers that can call the box. By default, the inference
   # service's pods in this namespace. For an inference service in another

@@ -614,8 +614,13 @@ func (s *modelServerTemplateTest) TestOnlyInferenceMayCall() {
 	s.Equal("inference", policy.Spec.Ingress[0].From[0].PodSelector.MatchLabels["app"])
 	s.Equal(int32(8080), policy.Spec.Ingress[0].Ports[0].Port.IntVal)
 
-	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{"templates/networkpolicy.yaml"})
+	// Off, with a token
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"networkPolicy.enabled": "false", "token.value": "test-model-server-token"})}, s.chartPath, s.releaseName, []string{"templates/networkpolicy.yaml"})
 	s.ErrorContains(err, "could not find template templates/networkpolicy.yaml in chart")
+
+	// Not without one, which would leave the box open to every pod
+	_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{})
+	s.ErrorContains(err, "Turning off networkPolicy needs a token")
 }
 
 func (s *modelServerTemplateTest) TestRollsWhenTheSettingsChange() {

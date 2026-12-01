@@ -35,6 +35,10 @@ so a box can run in a separate GPU cluster.
   Both read the token only at start.
   A change to `token.value` restarts only the model servers.
 
+  The chart refuses `networkPolicy.enabled: false` without a token.
+  If your cluster doesn't enforce NetworkPolicies,
+  set a token.
+
   With or without a token,
   only the inference service should reach the model server:
   - **Same cluster.**
@@ -249,7 +253,7 @@ Kubernetes: `>=1.31-0`
 | imagePullSecrets | list | `[]` | Image pull secrets for a private registry. |
 | maxLoadedModels | int | `6` | Most models to keep loaded at once. The box unloads the least recently used model first. |
 | nameOverride | string | `""` | Overrides the release name in every object's name. |
-| networkPolicy.enabled | bool | `true` | Admit only `networkPolicy.from` to the box. Without a `token`, the model server checks no token. So leave this on unless the cluster doesn't enforce NetworkPolicies. |
+| networkPolicy.enabled | bool | `true` | Admit only `networkPolicy.from` to the box. Without a `token`, the model server checks no token, so the chart refuses to turn this off unless you set a token. |
 | networkPolicy.from | list | `[{"podSelector":{"matchLabels":{"app":"inference"}}}]` | NetworkPolicy peers that can call the box. By default, the inference service's pods in this namespace. For an inference service in another namespace, add a `namespaceSelector` to the peer. With a LoadBalancer, the policy also admits `service.loadBalancerSourceRanges`. |
 | nodeSelector | object | `{}` | Node selector, for GPU nodes for example. |
 | podAnnotations | object | `{}` | Pod annotations. |

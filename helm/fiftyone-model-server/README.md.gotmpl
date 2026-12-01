@@ -32,6 +32,10 @@ so a box can run in a separate GPU cluster.
   Both read the token only at start.
   A change to `token.value` restarts only the model servers.
 
+  The chart refuses `networkPolicy.enabled: false` without a token.
+  If your cluster doesn't enforce NetworkPolicies,
+  set a token.
+
   With or without a token,
   only the inference service should reach the model server:
   - **Same cluster.**

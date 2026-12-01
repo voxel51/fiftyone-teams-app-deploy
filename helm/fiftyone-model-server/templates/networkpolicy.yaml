@@ -1,3 +1,8 @@
+{{- /* With neither, any pod in the cluster could load any model and make the
+box fetch any URL */}}
+{{- if and (not .Values.networkPolicy.enabled) (not (include "model-server.tokenSecret" .)) }}
+{{- fail "Turning off networkPolicy needs a token. Set token.value or token.secretName, and give the same Secret to the inference chart" }}
+{{- end }}
 {{- if .Values.networkPolicy.enabled }}
 {{- $peers := .Values.networkPolicy.from | default list }}
 {{- if eq .Values.service.type "LoadBalancer" }}

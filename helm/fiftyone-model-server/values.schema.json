@@ -243,7 +243,7 @@
       "properties": {
         "enabled": {
           "default": true,
-          "description": "Admit only `networkPolicy.from` to the box. Without a `token`, the\nmodel server checks no token. So leave this on unless the cluster doesn't\nenforce NetworkPolicies.",
+          "description": "Admit only `networkPolicy.from` to the box. Without a `token`, the\nmodel server checks no token, so the chart refuses to turn this off\nunless you set a token.",
           "title": "enabled",
           "type": "boolean"
         },
