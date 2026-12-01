@@ -676,7 +676,18 @@ The service asks the model server which models it serves:
 
 `MODEL_SERVER_PRELOAD` picks which models load at start.
 The others load on their first request.
+On CPU, that first load can take longer than the App waits,
+so the first call fails and the next one works.
+Preload the models your users call,
+such as SAM2 if they click to segment.
 A new model server release brings its new models with it.
+
+The inference service doesn't wait for the model server to start.
+It lists the model server's models
+within about a minute of the model server being ready.
+Until then, the App lists no model server models.
+`docker compose ps model-server` shows `healthy`
+once its preloaded models have loaded.
 
 To add the inference service:
 

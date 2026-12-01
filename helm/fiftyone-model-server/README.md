@@ -82,6 +82,11 @@ so a box can run in a separate GPU cluster.
   The pod reports Ready only after a model loads.
   Nothing answers until preload finishes,
   so the first start includes downloading the weights.
+- **Preload the models your users call.**
+  A model that isn't in `preload` loads on its first call.
+  On CPU, that can take longer than the App waits,
+  so the first call fails and the next one works.
+  For example, preload SAM2 if your users click to segment.
 - **Weights.**
   By default, the weights go to an `emptyDir`:
   - A new pod downloads them again.

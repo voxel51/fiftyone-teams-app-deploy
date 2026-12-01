@@ -6,6 +6,7 @@ package unit
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/compose-spec/compose-go/v2/cli"
@@ -68,6 +69,11 @@ func TestDockerComposeModelServer(t *testing.T) {
 		require.Equal(t, "registry.example/model-server:v1", service.Image)
 		require.Equal(t, "always", service.Restart)
 		require.Equal(t, "10m0s", service.StopGracePeriod.String())
+		// Healthy once its preload models are loaded, with time to download
+		// them on a first start
+		require.NotNil(t, service.HealthCheck)
+		require.Contains(t, strings.Join(service.HealthCheck.Test, " "), "http://localhost:8080/readyz")
+		require.Equal(t, "15m0s", service.HealthCheck.StartPeriod.String())
 		require.Equal(t, `["siglip-base-patch16-224-torch"]`, *service.Environment["MODEL_SERVER_PRELOAD"])
 		require.Equal(t, "8080", *service.Environment["MODEL_SERVER_PORT"])
 		// The server reads an empty list as any, and fails on an empty string

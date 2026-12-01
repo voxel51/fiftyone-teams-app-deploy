@@ -64,7 +64,7 @@ Install this chart in the same namespace as FiftyOne Enterprise.
   The service asks the model servers which models they serve (`GET /models`).
   When you upgrade a model server,
   its new models appear with no change to these values.
-  Point the service at your model servers in one of three ways:
+  Point the service at your model servers in one of four ways:
   - **Same namespace (default).**
     The chart uses the fiftyone-model-server release named `modelServer.name`
     (default `model-server`)
@@ -86,6 +86,10 @@ Install this chart in the same namespace as FiftyOne Enterprise.
     Each ready pod of its headless Service counts as a box.
     Pods that the autoscaler adds or removes join or leave the pool
     with no change here.
+  - **A list that changes.**
+    Set `modelServer.endpointsSecret` to a Secret holding the list
+    under the key `endpoints.json`.
+    The service reads it again as it changes, with no restart.
 
   A box doesn't need to preload every model.
   The service asks each box which models it holds (`GET /models`)
