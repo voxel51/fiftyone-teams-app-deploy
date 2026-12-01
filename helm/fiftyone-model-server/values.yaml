@@ -284,14 +284,26 @@ serviceAccountName:
 # -- Pod annotations.
 podAnnotations: {}
 
-# -- Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`,
-# `runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp
-# profile. You can't set those to false or 0.
-podSecurityContext: {}
+# -- Pod security context. [Reference][security-context]. UID/GID 1000
+# matches the image's base. `fsGroup` lets the pod write the weights volume.
+# The defaults satisfy the Pod Security Standard `restricted`. Your values
+# merge into these. To drop a default, set it to `null`.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
 
-# -- Container security context, added to `allowPrivilegeEscalation: false`
-# and dropping all capabilities.
-securityContext: {}
+# -- Container security context. [Reference][container-security-context].
+# The defaults satisfy the Pod Security Standard `restricted`. Your values
+# merge into these. To drop a default, set it to `null`.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 # -- Node selector, for GPU nodes for example.
 nodeSelector: {}

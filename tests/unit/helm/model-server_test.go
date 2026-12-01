@@ -278,29 +278,36 @@ func (s *modelServerTemplateTest) TestPodSettings() {
 	s.Equal(resource.MustParse("1"), spec.Containers[0].Resources.Limits["nvidia.com/gpu"])
 }
 
-// Not root, with no privilege escalation and no capabilities, whatever user
-// the image names. Setting the chart's own to false or 0 changes nothing.
-func (s *modelServerTemplateTest) TestNotRoot() {
-	for name, values := range map[string]map[string]string{
-		"defaults": nil,
-		"turnedOff": {
-			"podSecurityContext.runAsNonRoot":          "false",
-			"podSecurityContext.runAsUser":             "0",
-			"securityContext.allowPrivilegeEscalation": "false",
-		},
-	} {
-		var set appsv1.StatefulSet
-		helm.UnmarshalK8SYaml(s.T(), s.render(minimal(values), "templates/statefulset.yaml"), &set)
-		pod := set.Spec.Template.Spec.SecurityContext
-		s.True(*pod.RunAsNonRoot, name)
-		s.Equal(int64(1000), *pod.RunAsUser, name)
-		s.Equal(int64(1000), *pod.RunAsGroup, name)
-		s.Equal(int64(1000), *pod.FSGroup, name)
-		s.Equal(corev1.SeccompProfileTypeRuntimeDefault, pod.SeccompProfile.Type, name)
-		container := set.Spec.Template.Spec.Containers[0].SecurityContext
-		s.False(*container.AllowPrivilegeEscalation, name)
-		s.Equal([]corev1.Capability{"ALL"}, container.Capabilities.Drop, name)
-	}
+// Not root by default, with no privilege escalation and no capabilities,
+// whatever user the image names. Your values merge into the defaults, and
+// null drops one, such as on a platform that assigns its own UID.
+func (s *modelServerTemplateTest) TestNotRootByDefault() {
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/statefulset.yaml"), &set)
+	pod := set.Spec.Template.Spec.SecurityContext
+	s.True(*pod.RunAsNonRoot)
+	s.Equal(int64(1000), *pod.RunAsUser)
+	s.Equal(int64(1000), *pod.RunAsGroup)
+	s.Equal(int64(1000), *pod.FSGroup)
+	s.Equal(corev1.SeccompProfileTypeRuntimeDefault, pod.SeccompProfile.Type)
+	container := set.Spec.Template.Spec.Containers[0].SecurityContext
+	s.False(*container.AllowPrivilegeEscalation)
+	s.Equal([]corev1.Capability{"ALL"}, container.Capabilities.Drop)
+
+	var own appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{
+		"podSecurityContext.runAsUser":           "null",
+		"podSecurityContext.runAsGroup":          "null",
+		"securityContext.readOnlyRootFilesystem": "true",
+	}), "templates/statefulset.yaml"), &own)
+	pod = own.Spec.Template.Spec.SecurityContext
+	s.Nil(pod.RunAsUser)
+	s.Nil(pod.RunAsGroup)
+	s.True(*pod.RunAsNonRoot)
+	s.Equal(int64(1000), *pod.FSGroup)
+	container = own.Spec.Template.Spec.Containers[0].SecurityContext
+	s.True(*container.ReadOnlyRootFilesystem)
+	s.False(*container.AllowPrivilegeEscalation)
 }
 
 // A node drain stops one box at a time, so the others keep serving

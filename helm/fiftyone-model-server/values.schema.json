@@ -323,7 +323,41 @@
       "type": "object"
     },
     "podSecurityContext": {
-      "description": "Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`,\n`runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp\nprofile. You can't set those to false or 0.",
+      "description": "Pod security context. [Reference][security-context]. UID/GID 1000\nmatches the image's base. `fsGroup` lets the pod write the weights volume.\nThe defaults satisfy the Pod Security Standard `restricted`. Your values\nmerge into these. To drop a default, set it to `null`.",
+      "properties": {
+        "fsGroup": {
+          "default": 1000,
+          "title": "fsGroup",
+          "type": "integer"
+        },
+        "runAsGroup": {
+          "default": 1000,
+          "title": "runAsGroup",
+          "type": "integer"
+        },
+        "runAsNonRoot": {
+          "default": true,
+          "title": "runAsNonRoot",
+          "type": "boolean"
+        },
+        "runAsUser": {
+          "default": 1000,
+          "title": "runAsUser",
+          "type": "integer"
+        },
+        "seccompProfile": {
+          "properties": {
+            "type": {
+              "default": "RuntimeDefault",
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "seccompProfile",
+          "type": "object"
+        }
+      },
       "required": [],
       "title": "podSecurityContext",
       "type": "object"
@@ -363,7 +397,33 @@
       "type": "object"
     },
     "securityContext": {
-      "description": "Container security context, added to `allowPrivilegeEscalation: false`\nand dropping all capabilities.",
+      "description": "Container security context. [Reference][container-security-context].\nThe defaults satisfy the Pod Security Standard `restricted`. Your values\nmerge into these. To drop a default, set it to `null`.",
+      "properties": {
+        "allowPrivilegeEscalation": {
+          "default": false,
+          "title": "allowPrivilegeEscalation",
+          "type": "boolean"
+        },
+        "capabilities": {
+          "properties": {
+            "drop": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  }
+                ],
+                "required": []
+              },
+              "title": "drop",
+              "type": "array"
+            }
+          },
+          "required": [],
+          "title": "capabilities",
+          "type": "object"
+        }
+      },
       "required": [],
       "title": "securityContext",
       "type": "object"

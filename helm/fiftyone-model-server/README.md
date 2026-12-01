@@ -112,12 +112,14 @@ so a box can run in a separate GPU cluster.
     then upgrade.
     Existing claims keep their old size until you resize them yourself.
 - **Not root.**
-  The pods run as user and group 1000,
+  By default, the pods run as user and group 1000,
   with no privilege escalation and no Linux capabilities,
   whatever user the image names.
   `fsGroup: 1000` lets them write the weights volume.
-  You can add to `podSecurityContext` and `securityContext`,
-  but you can't turn these settings off.
+  Your `podSecurityContext` and `securityContext` values
+  merge into these defaults.
+  To drop a default, set it to `null`,
+  such as `runAsUser` on a platform that assigns its own UID.
 - **GPU.**
   `gpu.enabled` requests `gpu.count` GPUs.
   Use `nodeSelector` and `tolerations` to place pods on your GPU nodes.
@@ -259,11 +261,11 @@ Kubernetes: `>=1.31-0`
 | podAnnotations | object | `{}` | Pod annotations. |
 | podDisruptionBudget.enabled | bool | `true` | Limit how many pods a voluntary disruption, such as a node drain or upgrade, stops at once. Each stopped box drains, and reloads its models when it starts again. |
 | podDisruptionBudget.maxUnavailable | int | `1` | Most pods a voluntary disruption stops at once, as a number or a percentage. |
-| podSecurityContext | object | `{}` | Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp profile. You can't set those to false or 0. |
+| podSecurityContext | object | `{"fsGroup":1000,"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod security context. [Reference][security-context]. UID/GID 1000 matches the image's base. `fsGroup` lets the pod write the weights volume. The defaults satisfy the Pod Security Standard `restricted`. Your values merge into these. To drop a default, set it to `null`. |
 | preload | list | `[]` | Zoo models to load at startup. Required, because `/readyz` answers 503 until the box loads a model. With none, the pod never becomes Ready. List the models that the inference service sends to this box. |
 | replicas | int | `1` | Number of model server pods. Each pod is its own box, with its own Service `<name>-<i>` at `http://<name>-<i>:8080`, where i starts at 0. Give the inference chart the same `modelServer.replicas`, or list every URL in its `modelServer.urls`. The chart ignores this with `autoscaling.enabled`. |
 | resources | object | `{"limits":{},"requests":{}}` | Container resources. With `gpu.enabled`, `nvidia.com/gpu` is set to `gpu.count` in requests and limits. |
-| securityContext | object | `{}` | Container security context, added to `allowPrivilegeEscalation: false` and dropping all capabilities. |
+| securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}` | Container security context. [Reference][container-security-context]. The defaults satisfy the Pod Security Standard `restricted`. Your values merge into these. To drop a default, set it to `null`. |
 | service.annotations | object | `{}` | Service annotations, such as `networking.gke.io/load-balancer-type: Internal`. |
 | service.externalTrafficPolicy | string | `"Local"` | `externalTrafficPolicy` of a LoadBalancer. `Local` keeps the caller's address, which the NetworkPolicy needs to admit callers by range. |
 | service.loadBalancerSourceRanges | list | `[]` | Source ranges a LoadBalancer admits, such as the calling cluster's pod range. Without a `token`, the model server checks no token, so these ranges are its only access control. The NetworkPolicy admits the same ranges. |
@@ -280,3 +282,7 @@ Kubernetes: `>=1.31-0`
 | weights.sizeLimit | string | `nil` | emptyDir size limit, when persistence is off. |
 
 <!-- markdownlint-enable MD060 -->
+
+<!-- Reference Links -->
+[container-security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
+[security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/

@@ -109,12 +109,14 @@ so a box can run in a separate GPU cluster.
     then upgrade.
     Existing claims keep their old size until you resize them yourself.
 - **Not root.**
-  The pods run as user and group 1000,
+  By default, the pods run as user and group 1000,
   with no privilege escalation and no Linux capabilities,
   whatever user the image names.
   `fsGroup: 1000` lets them write the weights volume.
-  You can add to `podSecurityContext` and `securityContext`,
-  but you can't turn these settings off.
+  Your `podSecurityContext` and `securityContext` values
+  merge into these defaults.
+  To drop a default, set it to `null`,
+  such as `runAsUser` on a platform that assigns its own UID.
 - **GPU.**
   `gpu.enabled` requests `gpu.count` GPUs.
   Use `nodeSelector` and `tolerations` to place pods on your GPU nodes.
@@ -227,3 +229,7 @@ or a task isn't one it runs.
 {{ template "chart.valuesTable" . }}
 
 <!-- markdownlint-enable MD060 -->
+
+<!-- Reference Links -->
+[container-security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
+[security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
