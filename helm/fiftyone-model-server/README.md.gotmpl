@@ -89,10 +89,12 @@ so a box can run in a separate GPU cluster.
     and a reinstall uses them again.
   - `weights.persistence.existingClaim` supports one pod only,
     because pods can't share a ReadWriteOnce claim.
-  - You can't change `weights.persistence`
-    `enabled`, `size`, `storageClass` or `existingClaim`
-    after install.
-    To change them, run
+  - After install,
+    you can't change `weights.persistence.size` or `storageClass`.
+    You also can't add or remove the claim per pod,
+    which `enabled` and `existingClaim` turn on and off.
+    Swapping one `existingClaim` for another works.
+    To make the other changes, run
     `kubectl delete statefulset <name> --cascade=orphan`,
     then upgrade.
     Existing claims keep their old size until you resize them yourself.

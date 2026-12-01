@@ -92,10 +92,12 @@ so a box can run in a separate GPU cluster.
     and a reinstall uses them again.
   - `weights.persistence.existingClaim` supports one pod only,
     because pods can't share a ReadWriteOnce claim.
-  - You can't change `weights.persistence`
-    `enabled`, `size`, `storageClass` or `existingClaim`
-    after install.
-    To change them, run
+  - After install,
+    you can't change `weights.persistence.size` or `storageClass`.
+    You also can't add or remove the claim per pod,
+    which `enabled` and `existingClaim` turn on and off.
+    Swapping one `existingClaim` for another works.
+    To make the other changes, run
     `kubectl delete statefulset <name> --cascade=orphan`,
     then upgrade.
     Existing claims keep their old size until you resize them yourself.
@@ -212,49 +214,49 @@ Kubernetes: `>=1.31-0`
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` | Affinity. |
-| allowedMediaPrefixes | list | `[]` | Media locations this box fetches from, as scheme and host prefixes such as `gs://my-bucket`. Empty means any URL, including internal addresses. |
-| allowedModelKwargs | list | `[]` | Model arguments this box passes to the zoo loader. Empty means any. Set it when anything besides the inference service can reach the box: some loader arguments are filesystem paths. |
-| allowedModels | list | `[]` | Models this box serves at all. Empty means any zoo model, which lets a caller fill the disk with weights. Set it to the same list as the inference service declares for this box. |
-| automountServiceAccountToken | bool | `false` | Mount the service account token. Off: the model server calls no Kubernetes API. |
-| autoscaling.enabled | bool | `false` | Scale the pods with a HorizontalPodAutoscaler instead of `replicas`. Point the inference chart at them by DNS (`modelServer.dns`), so boxes join and leave its pool as they come and go. |
-| autoscaling.maxReplicas | int | `4` | Most pods. A Service `<name>-<i>` exists for each, ready for the pod. |
-| autoscaling.metrics | list | `[]` | Metrics to scale on instead, as the HorizontalPodAutoscaler's `metrics` (autoscaling/v2). Pod or external metrics, such as GPU use, need a metrics adapter in the cluster. |
-| autoscaling.minReplicas | int | `1` | Fewest pods. |
-| autoscaling.targetCPUUtilizationPercentage | int | `70` | Average CPU use to keep across pods, in percent of each pod's CPU request, which `resources` must then set. Used when `metrics` is empty. |
-| declarations | list | `[]` | Declarations of zoo models the image does not declare, in the fields of the model server's `catalog.py` (`name`, `tasks` and the rest): the inference service adds them to its catalog, and the App lists them, with no rebuild. One named as a built-in replaces it. Allow each in `allowedModels` when that is set. See the README for an example. |
-| drain.preStopSeconds | int | `45` | Seconds a stopping pod keeps serving before it stops taking new connections: callers that find boxes by DNS stop sending it new work first. Longer than the inference service's DNS refresh (10 s) plus the cluster DNS cache (often 30 s). |
-| drain.terminationGracePeriodSeconds | int | `600` | Seconds a stopping pod gets to finish what it is running, video propagations included, before it is killed. |
-| env | object | `{"FIFTYONE_SAM2_FEATURE_CACHE_SIZE":"16","FIFTYONE_SAM2_LAZY_FRAMES":"1","FIFTYONE_SAM2_PROPAGATION_CONCURRENCY":"4","FIFTYONE_SAM2_VIDEO_CACHE_SIZE":"4"}` | Environment variables, by name. The defaults are the SAM2 video settings of the SaaS boxes: frames decoded on demand rather than the whole clip, and the propagation and cache sizes of a 48 GB GPU. Set one to `null` to drop it. |
+| allowedMediaPrefixes | list | `[]` | The only media locations this box fetches from, as scheme and host prefixes such as `gs://my-bucket`. Empty means any URL, including internal addresses. |
+| allowedModelKwargs | list | `[]` | The only model arguments this box passes to the zoo loader. Empty means any. Set it when anything besides the inference service can reach the box, because some loader arguments are filesystem paths. |
+| allowedModels | list | `[]` | The only models this box serves. Empty means any zoo model, which lets a caller fill the disk with weights. Set it to the models that the inference service declares for this box. |
+| automountServiceAccountToken | bool | `false` | Mount the service account token. The model server calls no Kubernetes API, so this is off by default. |
+| autoscaling.enabled | bool | `false` | Scale the pods with a HorizontalPodAutoscaler instead of `replicas`. Have the inference chart find them by DNS, with `modelServer.dns`, so boxes join and leave its pool as they start and stop. |
+| autoscaling.maxReplicas | int | `4` | Maximum number of pods. The chart creates a Service `<name>-<i>` for each one, ready for when its pod starts. |
+| autoscaling.metrics | list | `[]` | Metrics to scale on instead, in the format of the HorizontalPodAutoscaler's `metrics` field (autoscaling/v2). Pod or external metrics, such as GPU use, need a metrics adapter in the cluster. |
+| autoscaling.minReplicas | int | `1` | Minimum number of pods. |
+| autoscaling.targetCPUUtilizationPercentage | int | `70` | Target average CPU use across pods, as a percent of each pod's CPU request. Set a CPU request in `resources` to use it. The autoscaler uses this target when `metrics` is empty. |
+| declarations | list | `[]` | Zoo models the image doesn't declare, with the fields of the model server's `catalog.py`, such as `name` and `tasks`. The inference service adds them to its catalog and the App lists them, with no image rebuild. A declaration with a built-in model's name replaces that model. When you set `allowedModels`, add each model there too. See the README for an example. |
+| drain.preStopSeconds | int | `45` | Seconds a stopping pod keeps serving before it stops taking new connections. This gives callers that find boxes by DNS time to stop sending it new work. Set it longer than the inference service's DNS refresh (10 s) plus the cluster DNS cache (often 30 s). |
+| drain.terminationGracePeriodSeconds | int | `600` | Seconds a stopping pod gets to finish its running work, including video propagations, before Kubernetes stops it. |
+| env | object | `{"FIFTYONE_SAM2_FEATURE_CACHE_SIZE":"16","FIFTYONE_SAM2_LAZY_FRAMES":"1","FIFTYONE_SAM2_PROPAGATION_CONCURRENCY":"4","FIFTYONE_SAM2_VIDEO_CACHE_SIZE":"4"}` | Environment variables, by name. The defaults are the SAM2 video settings of the SaaS boxes. They decode frames on demand instead of the whole clip, and size propagation and caches for a 48 GB GPU. Set a variable to `null` to remove it. |
 | gpu.count | int | `1` | GPUs requested when `gpu.enabled`. |
-| gpu.enabled | bool | `false` | Request GPUs. Off runs on CPU, which is enough for small models such as SigLIP and too slow for SAM2 or video. |
+| gpu.enabled | bool | `false` | Request GPUs. When off, the box runs on CPU. CPU is enough for small models such as SigLIP, but too slow for SAM2 or video. |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. |
-| image.repository | string | `nil` | Container image repository. Required: the image is not published yet. |
+| image.repository | string | `nil` | Container image repository. Required, because the image isn't published yet. |
 | image.tag | string | `nil` | Container image tag. Required. |
 | imagePullSecrets | list | `[]` | Image pull secrets for a private registry. |
-| maxLoadedModels | int | `6` | Models kept loaded at once, least recently used evicted first. |
+| maxLoadedModels | int | `6` | Most models to keep loaded at once. The box unloads the least recently used model first. |
 | nameOverride | string | `""` | Overrides the release name in every object's name. |
-| networkPolicy.enabled | bool | `true` | Admit only `networkPolicy.from` to the box. The model server checks no token, so leave this on unless the cluster enforces nothing. |
-| networkPolicy.from | list | `[{"podSelector":{"matchLabels":{"app":"inference"}}}]` | NetworkPolicy peers allowed to call the box: by default the inference service's pods in this namespace. Add a `namespaceSelector` to the peer for an inference service in another namespace. With a LoadBalancer, the `service.loadBalancerSourceRanges` are admitted as well. |
+| networkPolicy.enabled | bool | `true` | Admit only `networkPolicy.from` to the box. Without a `token`, the model server checks no token. So leave this on unless the cluster doesn't enforce NetworkPolicies. |
+| networkPolicy.from | list | `[{"podSelector":{"matchLabels":{"app":"inference"}}}]` | NetworkPolicy peers that can call the box. By default, the inference service's pods in this namespace. For an inference service in another namespace, add a `namespaceSelector` to the peer. With a LoadBalancer, the policy also admits `service.loadBalancerSourceRanges`. |
 | nodeSelector | object | `{}` | Node selector, for GPU nodes for example. |
 | podAnnotations | object | `{}` | Pod annotations. |
 | podSecurityContext | object | `{}` | Pod security context. |
-| preload | list | `[]` | Models loaded at startup, by zoo name. Required: `/readyz` answers 503 until one is loaded, so with none the pod never becomes Ready. Name the models the inference service routes to this box. |
-| replicas | int | `1` | Model server pods. Each is its own box, reached at its own Service `<name>-<i>` (`http://<name>-<i>:8080`, i from 0): list every URL in the inference chart. Ignored with `autoscaling.enabled`. |
+| preload | list | `[]` | Zoo models to load at startup. Required, because `/readyz` answers 503 until the box loads a model. With none, the pod never becomes Ready. List the models that the inference service sends to this box. |
+| replicas | int | `1` | Number of model server pods. Each pod is its own box, with its own Service `<name>-<i>` at `http://<name>-<i>:8080`, where i starts at 0. Give the inference chart the same `modelServer.replicas`, or list every URL in its `modelServer.urls`. The chart ignores this with `autoscaling.enabled`. |
 | resources | object | `{"limits":{},"requests":{}}` | Container resources. With `gpu.enabled`, `nvidia.com/gpu` is set to `gpu.count` in requests and limits. |
 | securityContext | object | `{}` | Container security context. |
 | service.annotations | object | `{}` | Service annotations, such as `networking.gke.io/load-balancer-type: Internal`. |
-| service.externalTrafficPolicy | string | `"Local"` | `externalTrafficPolicy` of a LoadBalancer. `Local` keeps the caller's address, which the NetworkPolicy needs to admit it by range. |
-| service.loadBalancerSourceRanges | list | `[]` | Source ranges a LoadBalancer admits, such as the calling cluster's pod range. Without `token`, the model server checks no token, so this is its access control. The NetworkPolicy admits the same ranges. |
-| service.type | string | `"ClusterIP"` | `ClusterIP` for callers in this cluster. `LoadBalancer` for an inference service in another cluster, which then requires `service.loadBalancerSourceRanges`. |
+| service.externalTrafficPolicy | string | `"Local"` | `externalTrafficPolicy` of a LoadBalancer. `Local` keeps the caller's address, which the NetworkPolicy needs to admit callers by range. |
+| service.loadBalancerSourceRanges | list | `[]` | Source ranges a LoadBalancer admits, such as the calling cluster's pod range. Without a `token`, the model server checks no token, so these ranges are its only access control. The NetworkPolicy admits the same ranges. |
+| service.type | string | `"ClusterIP"` | Use `ClusterIP` for callers in this cluster. Use `LoadBalancer` for an inference service in another cluster, and set `service.loadBalancerSourceRanges` with it. |
 | serviceAccountName | string | `nil` | Service account the pod runs as. |
-| startupProbe.failureThreshold | int | `90` | Startup probe attempts, 10 s apart. Nothing listens until the preload is done, downloads included, so the default allows 15 minutes. |
-| token.secretName | string | `""` | Existing Secret holding a bearer token under the key `token`. When a token is set, every call but `/healthz` and `/readyz` needs `Authorization: Bearer <token>`, `/metrics` included. Give the same Secret to the fiftyone-inference chart (`modelServer.tokenSecret`). |
-| token.value | string | `""` | The token, used to create the Secret `<name>-token` when `token.secretName` is empty. Empty, with no `secretName`, means no token. |
+| startupProbe.failureThreshold | int | `90` | Startup probe attempts, 10 s apart. The box doesn't listen until it downloads and loads `preload`, so the default allows 15 minutes. |
+| token.secretName | string | `""` | Existing Secret that contains a bearer token under the key `token`. With a token, every call except `/healthz` and `/readyz` needs `Authorization: Bearer <token>`, including `/metrics`. Give the same Secret to the fiftyone-inference chart in `modelServer.tokenSecret`. |
+| token.value | string | `""` | The token. When `token.secretName` is empty, the chart creates the Secret `<name>-token` from it. If both are empty, the box checks no token. |
 | tolerations | list | `[]` | Tolerations, for tainted GPU nodes for example. |
-| weights.persistence.enabled | bool | `false` | Keep downloaded weights on a PersistentVolumeClaim per pod, so a restart does not download them again and the node's disk is not filled. Off uses an emptyDir. |
-| weights.persistence.existingClaim | string | `nil` | Use this claim instead of a claim per pod. With `replicas: 1` only: a ReadWriteOnce claim cannot be shared. |
+| weights.persistence.enabled | bool | `false` | Keep downloaded weights on a PersistentVolumeClaim per pod. Then a restart doesn't download them again, and they don't fill the node's disk. When off, the chart uses an emptyDir. |
+| weights.persistence.existingClaim | string | `nil` | Existing claim to use instead of a claim per pod. Use it only with `replicas: 1`, because pods can't share a ReadWriteOnce claim. |
 | weights.persistence.size | string | `"30Gi"` | Size of the created claim. |
-| weights.persistence.storageClass | string | `nil` | Storage class of the created claim. Empty is the cluster default. |
+| weights.persistence.storageClass | string | `nil` | Storage class of the created claim. Empty uses the cluster default. |
 | weights.sizeLimit | string | `nil` | emptyDir size limit, when persistence is off. |
 
 <!-- markdownlint-enable MD060 -->

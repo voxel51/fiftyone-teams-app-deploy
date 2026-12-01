@@ -1,7 +1,7 @@
 ---
-# The model server on NVIDIA GPUs. Requires a Linux host with the NVIDIA
-# driver, nvidia-container-toolkit, and the `nvidia` runtime configured in
-# dockerd. Docker Desktop on macOS / Windows does not support GPU
+# Runs the model server on NVIDIA GPUs. Requires a Linux host with the
+# NVIDIA driver, nvidia-container-toolkit, and the `nvidia` runtime set up in
+# dockerd. Docker Desktop on macOS and Windows doesn't support GPU
 # passthrough.
 #
 # Add it after compose.model-server.yaml:
@@ -9,7 +9,8 @@
 #   docker compose \
 #     -f compose.model-server.yaml \
 #     -f compose.model-server.gpu.yaml \
-#     up -d
+#     up \
+#     --detach
 services:
   model-server:
     environment:
