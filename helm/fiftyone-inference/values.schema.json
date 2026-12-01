@@ -196,6 +196,19 @@
       "title": "modelServer",
       "type": "object"
     },
+    "networkPolicy": {
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Admit only pods in this namespace to the inference service. The\nservice trusts the organization its callers name, so leave this on\nunless the cluster doesn't enforce NetworkPolicies.",
+          "title": "enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "title": "networkPolicy",
+      "type": "object"
+    },
     "nodeSelector": {
       "description": "Node selector of both pods.",
       "required": [],

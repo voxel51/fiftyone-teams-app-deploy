@@ -1,0 +1,24 @@
+---
+{{- if .Values.networkPolicy.enabled }}
+# The service checks the shared token, then trusts the organization its
+# callers name. Only pods in this namespace may call it as well
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "inference.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "inference.chartLabels" . | nindent 4 }}
+    {{- include "inference.selectorLabels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "inference.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - port: 8080
+{{- end }}

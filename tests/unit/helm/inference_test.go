@@ -322,6 +322,25 @@ func (s *inferenceTemplateTest) TestLabelerWithAnLlm() {
 	s.Equal(int32(8080), policy.Spec.Ingress[0].Ports[0].Port.IntVal)
 }
 
+// The service trusts the organization its callers name, so only pods in
+// this namespace may call it
+func (s *inferenceTemplateTest) TestOnlyThisNamespaceCallsTheService() {
+	deployment := s.deployment(withToken(nil), "templates/deployment.yaml")
+	var policy networkingv1.NetworkPolicy
+	helm.UnmarshalK8SYaml(s.T(), s.render(withToken(nil), "templates/networkpolicy.yaml"), &policy)
+	s.Equal("inference", policy.Name)
+	s.Equal(deployment.Spec.Selector.MatchLabels, policy.Spec.PodSelector.MatchLabels)
+	s.Equal([]networkingv1.PolicyType{networkingv1.PolicyTypeIngress}, policy.Spec.PolicyTypes)
+	s.Len(policy.Spec.Ingress, 1)
+	s.Len(policy.Spec.Ingress[0].From, 1)
+	s.Empty(policy.Spec.Ingress[0].From[0].PodSelector.MatchLabels)
+	s.Nil(policy.Spec.Ingress[0].From[0].NamespaceSelector)
+	s.Equal(int32(8080), policy.Spec.Ingress[0].Ports[0].Port.IntVal)
+
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: withToken(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{"templates/networkpolicy.yaml"})
+	s.ErrorContains(err, "could not find template")
+}
+
 func (s *inferenceTemplateTest) TestLabelerSettings() {
 	deployment := s.deployment(withLlm(map[string]string{
 		"sharedToken.value":                       "",
@@ -582,7 +601,7 @@ func (s *inferenceTemplateTest) TestRefusesAnLlmWithNoModels() {
 
 func (s *inferenceTemplateTest) TestInTheReleaseNamespace() {
 	options := &helm.Options{SetValues: withLlm(nil)}
-	for _, template := range []string{"templates/secret.yaml", "templates/deployment.yaml", "templates/service.yaml", "templates/deployment-labeler.yaml", "templates/service-labeler.yaml", "templates/networkpolicy-labeler.yaml"} {
+	for _, template := range []string{"templates/secret.yaml", "templates/deployment.yaml", "templates/service.yaml", "templates/networkpolicy.yaml", "templates/deployment-labeler.yaml", "templates/service-labeler.yaml", "templates/networkpolicy-labeler.yaml"} {
 		output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{template}, "--namespace", s.namespace)
 		var object corev1.ConfigMap
 		helm.UnmarshalK8SYaml(s.T(), output, &object)

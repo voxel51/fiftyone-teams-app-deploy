@@ -142,14 +142,15 @@ Install this chart in the same namespace as FiftyOne Enterprise.
   doesn't declare the model it needs.
   Put the API key in a Secret,
   and set its variable with `secretEnv`.
-- **Labeler access.**
-  The labeler checks the shared token
-  (`LABELER_AUTH_MODE: shared-token`),
-  then trusts the organization its callers name.
-  A NetworkPolicy also admits only pods in this namespace.
-  So every FiftyOne Enterprise pod that calls the labeler
+- **Service and labeler access.**
+  The inference service and the labeler check the shared token,
+  then trust the organization their callers name.
+  A NetworkPolicy for each also admits only pods in this namespace.
+  So every FiftyOne Enterprise pod that calls them
   must run in this namespace,
   including delegated operator jobs.
+  Set `networkPolicy.enabled: false`
+  to turn off the inference service's policy.
 - **Model server token.**
   When the fiftyone-model-server release sets a `token`,
   set `modelServer.tokenSecret` to the same Secret (key `token`).

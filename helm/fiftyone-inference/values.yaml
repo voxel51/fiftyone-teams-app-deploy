@@ -168,6 +168,12 @@ labeler:
     #   cpu: 1
     #   memory: 4Gi
 
+networkPolicy:
+  # -- Admit only pods in this namespace to the inference service. The
+  # service trusts the organization its callers name, so leave this on
+  # unless the cluster doesn't enforce NetworkPolicies.
+  enabled: true
+
 # -- Pod security context of both pods, added to `runAsNonRoot: true`,
 # `runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp
 # profile. You can't set those to false or 0.
