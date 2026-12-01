@@ -270,8 +270,13 @@ func (s *modelServerTemplateTest) TestPodSettings() {
 }
 
 func (s *modelServerTemplateTest) TestInTheReleaseNamespace() {
-	options := &helm.Options{SetValues: minimal(map[string]string{"weights.persistence.enabled": "true"})}
-	for _, template := range []string{"templates/configmap.yaml", "templates/statefulset.yaml", "templates/service.yaml", "templates/networkpolicy.yaml"} {
+	options := &helm.Options{SetValues: minimal(map[string]string{
+		"weights.persistence.enabled": "true",
+		"autoscaling.enabled":         "true",
+		"resources.requests.cpu":      "4",
+		"token.value":                 "test-model-server-token",
+	})}
+	for _, template := range []string{"templates/configmap.yaml", "templates/statefulset.yaml", "templates/service.yaml", "templates/networkpolicy.yaml", "templates/hpa.yaml", "templates/secret.yaml"} {
 		output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{template}, "--namespace", s.namespace)
 		var object corev1.ConfigMap
 		helm.UnmarshalK8SYaml(s.T(), output, &object)
@@ -441,6 +446,45 @@ func (s *modelServerTemplateTest) TestOneServicePerPod() {
 	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"replicas": "0"})}, s.chartPath, s.releaseName, []string{})
 	s.ErrorContains(err, "/replicas")
 	s.ErrorContains(err, "minimum")
+}
+
+// nameOverride names every object, including the ones the inference chart
+// finds by name: the per-pod Services, the headless Service and the token
+// Secret
+func (s *modelServerTemplateTest) TestNameOverrideNamesEveryObject() {
+	values := minimal(map[string]string{
+		"nameOverride":            "boxes",
+		"replicas":                "2",
+		"token.value":             "test-model-server-token",
+		"autoscaling.enabled":     "true",
+		"autoscaling.maxReplicas": "2",
+		"resources.requests.cpu":  "4",
+	})
+
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/statefulset.yaml"), &set)
+	s.Equal("boxes", set.Name)
+	s.Equal("boxes-headless", set.Spec.ServiceName)
+	container := set.Spec.Template.Spec.Containers[0]
+	s.Equal("boxes", container.EnvFrom[0].ConfigMapRef.Name)
+	s.Equal("boxes-token", container.Env[0].ValueFrom.SecretKeyRef.Name)
+
+	var names []string
+	for _, service := range s.services(values) {
+		names = append(names, service.Name)
+	}
+	s.Equal([]string{"boxes-headless", "boxes-0", "boxes-1"}, names)
+
+	var configMap corev1.ConfigMap
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/configmap.yaml"), &configMap)
+	s.Equal("boxes", configMap.Name)
+	var secret corev1.Secret
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/secret.yaml"), &secret)
+	s.Equal("boxes-token", secret.Name)
+	var hpa autoscalingv2.HorizontalPodAutoscaler
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/hpa.yaml"), &hpa)
+	s.Equal("boxes", hpa.Name)
+	s.Equal("boxes", hpa.Spec.ScaleTargetRef.Name)
 }
 
 func (s *modelServerTemplateTest) TestReachableFromAnotherCluster() {
