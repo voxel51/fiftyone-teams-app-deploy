@@ -51,6 +51,18 @@ autoscaling:
   # cluster.
   metrics: []
 
+podDisruptionBudget:
+  # -- Limit how many pods a voluntary disruption, such as a node drain or
+  # upgrade, stops at once. Each stopped box drains, and reloads its models
+  # when it starts again.
+  enabled: true
+  # @schema
+  # type: [integer, string]
+  # @schema
+  # -- Most pods a voluntary disruption stops at once, as a number or a
+  # percentage.
+  maxUnavailable: 1
+
 drain:
   # @schema
   # type: integer

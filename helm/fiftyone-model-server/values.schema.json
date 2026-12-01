@@ -299,6 +299,29 @@
       "title": "podAnnotations",
       "type": "object"
     },
+    "podDisruptionBudget": {
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Limit how many pods a voluntary disruption, such as a node drain or\nupgrade, stops at once. Each stopped box drains, and reloads its models\nwhen it starts again.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "maxUnavailable": {
+          "default": 1,
+          "description": "Most pods a voluntary disruption stops at once, as a number or a\npercentage.",
+          "required": [],
+          "title": "maxUnavailable",
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "required": [],
+      "title": "podDisruptionBudget",
+      "type": "object"
+    },
     "podSecurityContext": {
       "description": "Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`,\n`runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp\nprofile. You can't set those to false or 0.",
       "required": [],

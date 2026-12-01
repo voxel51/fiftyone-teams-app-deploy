@@ -18,6 +18,7 @@ import (
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
@@ -297,6 +298,23 @@ func (s *modelServerTemplateTest) TestNotRoot() {
 	}
 }
 
+// A node drain stops one box at a time, so the others keep serving
+func (s *modelServerTemplateTest) TestDisruptionBudget() {
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/statefulset.yaml"), &set)
+	var budget policyv1.PodDisruptionBudget
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/pdb.yaml"), &budget)
+	s.Equal("model-server", budget.Name)
+	s.Equal(1, budget.Spec.MaxUnavailable.IntValue())
+	s.Equal(set.Spec.Selector.MatchLabels, budget.Spec.Selector.MatchLabels)
+
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{"podDisruptionBudget.maxUnavailable": "25%"}), "templates/pdb.yaml"), &budget)
+	s.Equal("25%", budget.Spec.MaxUnavailable.String())
+
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"podDisruptionBudget.enabled": "false"})}, s.chartPath, s.releaseName, []string{"templates/pdb.yaml"})
+	s.ErrorContains(err, "could not find template")
+}
+
 func (s *modelServerTemplateTest) TestInTheReleaseNamespace() {
 	options := &helm.Options{SetValues: minimal(map[string]string{
 		"weights.persistence.enabled": "true",
@@ -304,7 +322,7 @@ func (s *modelServerTemplateTest) TestInTheReleaseNamespace() {
 		"resources.requests.cpu":      "4",
 		"token.value":                 "test-model-server-token",
 	})}
-	for _, template := range []string{"templates/configmap.yaml", "templates/statefulset.yaml", "templates/service.yaml", "templates/networkpolicy.yaml", "templates/hpa.yaml", "templates/secret.yaml"} {
+	for _, template := range []string{"templates/configmap.yaml", "templates/statefulset.yaml", "templates/service.yaml", "templates/networkpolicy.yaml", "templates/hpa.yaml", "templates/secret.yaml", "templates/pdb.yaml"} {
 		output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{template}, "--namespace", s.namespace)
 		var object corev1.ConfigMap
 		helm.UnmarshalK8SYaml(s.T(), output, &object)

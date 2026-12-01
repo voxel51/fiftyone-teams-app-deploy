@@ -247,6 +247,8 @@ Kubernetes: `>=1.31-0`
 | networkPolicy.from | list | `[{"podSelector":{"matchLabels":{"app":"inference"}}}]` | NetworkPolicy peers that can call the box. By default, the inference service's pods in this namespace. For an inference service in another namespace, add a `namespaceSelector` to the peer. With a LoadBalancer, the policy also admits `service.loadBalancerSourceRanges`. |
 | nodeSelector | object | `{}` | Node selector, for GPU nodes for example. |
 | podAnnotations | object | `{}` | Pod annotations. |
+| podDisruptionBudget.enabled | bool | `true` | Limit how many pods a voluntary disruption, such as a node drain or upgrade, stops at once. Each stopped box drains, and reloads its models when it starts again. |
+| podDisruptionBudget.maxUnavailable | int | `1` | Most pods a voluntary disruption stops at once, as a number or a percentage. |
 | podSecurityContext | object | `{}` | Pod security context, added to `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000`, `fsGroup: 1000` and the `RuntimeDefault` seccomp profile. You can't set those to false or 0. |
 | preload | list | `[]` | Zoo models to load at startup. Required, because `/readyz` answers 503 until the box loads a model. With none, the pod never becomes Ready. List the models that the inference service sends to this box. |
 | replicas | int | `1` | Number of model server pods. Each pod is its own box, with its own Service `<name>-<i>` at `http://<name>-<i>:8080`, where i starts at 0. Give the inference chart the same `modelServer.replicas`, or list every URL in its `modelServer.urls`. The chart ignores this with `autoscaling.enabled`. |
