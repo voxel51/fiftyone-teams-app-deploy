@@ -549,6 +549,8 @@ func (s *modelServerTemplateTest) TestOptionalToken() {
 		return set.Spec.Template.Annotations["checksum/token"]
 	}
 	s.NotEqual(checksum(map[string]string{"token.value": "a"}), checksum(map[string]string{"token.value": "b"}))
+	// A value your own Secret overrides changes nothing, so restarts nothing
+	s.Empty(checksum(map[string]string{"token.secretName": "mine", "token.value": "ignored-value"}))
 
 	// The probes stay open: no credential on them
 	var set appsv1.StatefulSet

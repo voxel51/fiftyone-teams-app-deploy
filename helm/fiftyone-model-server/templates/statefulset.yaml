@@ -25,9 +25,9 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-        {{- with .Values.token.value }}
+        {{- if and .Values.token.value (not .Values.token.secretName) }}
         # The token is read at start only
-        checksum/token: {{ . | sha256sum }}
+        checksum/token: {{ .Values.token.value | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
