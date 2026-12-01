@@ -64,11 +64,20 @@ func TestHelmInference(t *testing.T) {
 			"image.tag":        inferenceapi.ModelServerTag,
 			"preload[0]":       inferenceapi.EmbeddingModel,
 			"token.value":      inferenceapi.ModelServerToken,
+			// GKE Autopilot's defaults are too small for the model server.
+			// With 1Gi of ephemeral storage, the weights in its emptyDir can
+			// get the pod evicted soon after it is ready. With its default
+			// CPU, the box can't answer GET /models fast enough under load.
+			"resources.requests.cpu":               "2",
+			"resources.requests.memory":            "4Gi",
+			"resources.requests.ephemeral-storage": "10Gi",
+			"resources.limits.ephemeral-storage":   "10Gi",
 		},
 	}
 	defer helm.Delete(t, modelServerOptions, modelServerRelease, true)
 	helm.Install(t, modelServerOptions, modelServerChart, modelServerRelease)
 	defer logPods(t, kubectlOptions, "app.kubernetes.io/name=fiftyone-model-server")
+	defer logEvents(t, kubectlOptions)
 
 	// The image is large and the box downloads its weights before it is
 	// ready. An inference service that starts before then and reaches the box
@@ -155,6 +164,18 @@ func forward(t *testing.T, options *k8s.KubectlOptions, service string) *inferen
 	}
 	t.Cleanup(func() { tunnel.Close() })
 	return endpoint
+}
+
+// logEvents logs the namespace's events when the test fails, so an evicted
+// or rescheduled pod shows why.
+func logEvents(t *testing.T, options *k8s.KubectlOptions) {
+	if !t.Failed() {
+		return
+	}
+	args := []string{"get", "events", "--sort-by", ".lastTimestamp"}
+	if _, err := k8s.RunKubectlAndGetOutputE(t, options, args...); err != nil {
+		t.Logf("kubectl %s: %v", strings.Join(args, " "), err)
+	}
 }
 
 // logPods logs the pods that match a selector when the test fails: their
