@@ -101,6 +101,21 @@ func (s *modelServerTemplateTest) TestRefusesWhatCannotWork() {
 			"service.loadBalancerSourceRanges is required",
 		},
 		{
+			"envSetsThePort",
+			minimal(map[string]string{"env.MODEL_SERVER_PORT": "9090"}),
+			"env.MODEL_SERVER_PORT: the chart sets this variable",
+		},
+		{
+			"envMovesTheWeights",
+			minimal(map[string]string{"env.HF_HOME": "/tmp/hf"}),
+			"env.HF_HOME: the chart sets this variable",
+		},
+		{
+			"envSetsAValue",
+			minimal(map[string]string{"env.MODEL_SERVER_PRELOAD": `["other"]`}),
+			"env.MODEL_SERVER_PRELOAD: the chart sets this variable",
+		},
+		{
 			"networkPolicyWithNoCaller",
 			minimal(map[string]string{"networkPolicy.from": "null"}),
 			"networkPolicy.from is required",

@@ -112,7 +112,7 @@
       "type": "object"
     },
     "env": {
-      "description": "Environment variables, by name. The defaults are the SAM2 video\nsettings of the SaaS boxes. They decode frames on demand instead of the\nwhole clip, and size propagation and caches for a 48 GB GPU. Set a\nvariable to `null` to remove it.",
+      "description": "Environment variables, by name. The defaults are the SAM2 video\nsettings of the SaaS boxes. They decode frames on demand instead of the\nwhole clip, and size propagation and caches for a 48 GB GPU. Set a\nvariable to `null` to remove it. The chart refuses the variables it sets\nfrom other values, such as `MODEL_SERVER_PORT` and `HF_HOME`.",
       "properties": {
         "FIFTYONE_SAM2_FEATURE_CACHE_SIZE": {
           "default": 16,

@@ -1,6 +1,13 @@
 {{- if not .Values.preload }}
 {{- fail "preload is required: with nothing loaded /readyz is 503 and the pod is never Ready" }}
 {{- end }}
+{{- /* A second copy of a key the chart sets would win, and the port, probes
+and Services, or the weights volume, would no longer match it */}}
+{{- range list "MODEL_SERVER_PORT" "MODEL_SERVER_PRELOAD" "MODEL_SERVER_ALLOWED_MODELS" "MODEL_SERVER_ALLOWED_MODEL_KWARGS" "MODEL_SERVER_ALLOWED_MEDIA_PREFIXES" "MODEL_SERVER_MAX_LOADED_MODELS" "MODEL_SERVER_DECLARATIONS" "MODEL_SERVER_TOKEN" "FIFTYONE_MODEL_ZOO_DIR" "HF_HOME" "TORCH_HOME" }}
+{{- if hasKey ($.Values.env | default dict) . }}
+{{- fail (printf "env.%s: the chart sets this variable. Use its value instead, or leave it out of env" .) }}
+{{- end }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

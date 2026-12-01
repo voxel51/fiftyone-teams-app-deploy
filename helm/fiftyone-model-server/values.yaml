@@ -126,7 +126,8 @@ declarations: []
 # -- Environment variables, by name. The defaults are the SAM2 video
 # settings of the SaaS boxes. They decode frames on demand instead of the
 # whole clip, and size propagation and caches for a 48 GB GPU. Set a
-# variable to `null` to remove it.
+# variable to `null` to remove it. The chart refuses the variables it sets
+# from other values, such as `MODEL_SERVER_PORT` and `HF_HOME`.
 env:
   # @schema
   # type: ["string", "integer", "null"]
