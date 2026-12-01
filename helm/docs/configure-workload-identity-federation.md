@@ -22,6 +22,7 @@ workload identity federation.
 - [Workload Identity With GCP](#workload-identity-with-gcp)
   - [Via `gcloud` CLI](#via-gcloud-cli)
   - [Via `terraform`](#via-terraform)
+  - [Signing Media URLs](#signing-media-urls)
 - [Workload Identity With AWS](#workload-identity-with-aws)
   - [Via AWS CLI](#via-aws-cli)
   - [Via Terraform](#via-terraform)
@@ -34,7 +35,6 @@ workload identity federation.
 For bare-minimum access, FiftyOne Enterprise needs the following permissions
 for your media bucket(s) in GCP:
 
-- `iam.serviceAccounts.signBlob`
 - `storage.buckets.get`
 - `storage.buckets.list`
 - `storage.folders.create`
@@ -50,6 +50,18 @@ for your media bucket(s) in GCP:
 - `storage.objects.get`
 - `storage.objects.list`
 
+Workload Identity lets FiftyOne Enterprise read and write your media,
+but it provides no key to sign media URLs with.
+FiftyOne Enterprise signs URLs locally, without a network call,
+so on Google Cloud Storage it also needs an HMAC key (recommended)
+or a service account key file.
+Without one, signing GCS URLs fails.
+FiftyOne Enterprise does not use the IAM `signBlob` API,
+so neither `iam.serviceAccounts.signBlob` nor
+`roles/iam.serviceAccountTokenCreator` is needed.
+See
+[Signing Media URLs](#signing-media-urls).
+
 ### Via `gcloud` CLI
 
 To configure workload identity via the `gcloud` CLI:
@@ -62,7 +74,6 @@ To configure workload identity via the `gcloud` CLI:
     description: "Bare Minimum FiftyOne Enterprise Service Account Role."
     stage: GA
     includedPermissions:
-        - iam.serviceAccounts.signBlob
         - storage.buckets.get
         - storage.buckets.list
         - storage.folders.create
@@ -140,7 +151,6 @@ To configure workload identity via the `terraform`:
         description = "Bare Minimum FiftyOne Enterprise Service Account Role."
         project     = IAM_SA_PROJECT_ID
         permissions = [
-            "iam.serviceAccounts.signBlob",
             "storage.buckets.get",
             "storage.buckets.list",
             "storage.folders.create",
@@ -210,6 +220,126 @@ To configure workload identity via the `terraform`:
         annotations:
             iam.gke.io/gcp-service-account: IAM_SA_NAME@IAM_SA_PROJECT_ID.iam.gserviceaccount.com
     ```
+
+### Signing Media URLs
+
+Google recommends avoiding user-managed service account keys,
+so Voxel51 recommends an HMAC key on a service account
+that can only read your media.
+This service account is separate from the Workload Identity service account.
+For all options, see
+[GCS signing key](https://docs.voxel51.com/enterprise/installation.html#gcs-signing-key).
+
+1. Create the service account:
+
+    ```shell
+    gcloud iam service-accounts create fiftyone-url-signer --project=PROJECT_ID --display-name="FiftyOne URL signer"
+    ```
+
+1. Grant it read access to each media bucket:
+
+    ```shell
+    gcloud storage buckets add-iam-policy-binding gs://BUCKET --member="serviceAccount:fiftyone-url-signer@PROJECT_ID.iam.gserviceaccount.com" --role="roles/storage.objectViewer"
+    ```
+
+    On a bucket that users upload into with "Upload from this computer",
+    grant `roles/storage.objectUser` instead,
+    since abandoned uploads are deleted with a signed request.
+
+1. Create the HMAC key:
+
+    ```shell
+    gcloud storage hmac create fiftyone-url-signer@PROJECT_ID.iam.gserviceaccount.com --project=PROJECT_ID
+    ```
+
+    Keep the access ID and secret it returns.
+    The secret cannot be retrieved later.
+
+1. Store the key in a Kubernetes Secret:
+
+    ```shell
+    kubectl create secret generic fiftyone-gcs-hmac \
+        --namespace FIFTYONE_NAMESPACE \
+        --from-literal=accessId=HMAC_ACCESS_ID \
+        --from-literal=secret=HMAC_SECRET
+    ```
+
+1. Set `FIFTYONE_GCS_HMAC_ACCESS_ID` and `FIFTYONE_GCS_HMAC_SECRET`
+   on every FiftyOne Enterprise service that signs URLs
+   via `secretEnv` in your `values.yaml`.
+   If you already set `secretEnv` for one of these, add the two entries to it.
+
+    ```yaml
+    apiSettings:
+        secretEnv:
+            FIFTYONE_GCS_HMAC_ACCESS_ID:
+                secretName: fiftyone-gcs-hmac
+                secretKey: accessId
+            FIFTYONE_GCS_HMAC_SECRET:
+                secretName: fiftyone-gcs-hmac
+                secretKey: secret
+    appSettings:
+        secretEnv:
+            FIFTYONE_GCS_HMAC_ACCESS_ID:
+                secretName: fiftyone-gcs-hmac
+                secretKey: accessId
+            FIFTYONE_GCS_HMAC_SECRET:
+                secretName: fiftyone-gcs-hmac
+                secretKey: secret
+    # Only used when `pluginsSettings.enabled: true`
+    pluginsSettings:
+        secretEnv:
+            FIFTYONE_GCS_HMAC_ACCESS_ID:
+                secretName: fiftyone-gcs-hmac
+                secretKey: accessId
+            FIFTYONE_GCS_HMAC_SECRET:
+                secretName: fiftyone-gcs-hmac
+                secretKey: secret
+    delegatedOperatorDeployments:
+        template:
+            secretEnv:
+                FIFTYONE_GCS_HMAC_ACCESS_ID:
+                    secretName: fiftyone-gcs-hmac
+                    secretKey: accessId
+                FIFTYONE_GCS_HMAC_SECRET:
+                    secretName: fiftyone-gcs-hmac
+                    secretKey: secret
+    delegatedOperatorJobTemplates:
+        template:
+            secretEnv:
+                FIFTYONE_GCS_HMAC_ACCESS_ID:
+                    secretName: fiftyone-gcs-hmac
+                    secretKey: accessId
+                FIFTYONE_GCS_HMAC_SECRET:
+                    secretName: fiftyone-gcs-hmac
+                    secretKey: secret
+    ```
+
+Instead of the two variables, you may mount a JSON file
+`{"access_id": "GOOG1E...", "secret": "..."}` on the same services
+and set `FIFTYONE_GCS_HMAC_KEY_FILE` to its path.
+A GCP credential added in Settings > Cloud storage can also carry
+its own HMAC key.
+
+If creating the key fails, check the organization policy
+`iam.disableServiceAccountKeyCreation`.
+It blocks creating both service account keys and HMAC keys,
+and Google enforces it by default for organizations created on or after
+May 3, 2024.
+It is not retroactive: existing keys keep working.
+An organization policy administrator (`roles/orgpolicy.policyAdmin`)
+can let one project create the key, then restore the inherited policy:
+
+```shell
+gcloud resource-manager org-policies disable-enforce iam.disableServiceAccountKeyCreation --project=PROJECT_ID
+# Create the HMAC key, then
+gcloud resource-manager org-policies delete iam.disableServiceAccountKeyCreation --project=PROJECT_ID
+```
+
+If the organization policy `storage.restrictAuthTypes` denies
+`SERVICE_ACCOUNT_HMAC_SIGNED_REQUESTS`, `in:ALL_HMAC_SIGNED_REQUESTS`, or
+`in:ALL_SIGNED_REQUESTS`, HMAC-signed requests fail with `403`.
+The projects that hold your media buckets need an exception.
 
 ## Workload Identity With AWS
 

@@ -146,6 +146,8 @@ For cloud storage access, you will also need to configure the appropriate
 credentials (e.g., `GOOGLE_APPLICATION_CREDENTIALS` for GCP,
 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` for AWS) or ensure the delegated
 operator pod's service account is permitted to cloud storage.
+On GCS, a pod service account (Workload Identity) cannot sign URLs;
+see [Additional Considerations](#additional-considerations).
 
 ## Register Orchestrator in FiftyOne
 
@@ -584,8 +586,16 @@ For cloud storage access, you may need to configure:
 - Storage Object Viewer
 - Write permissions, if you setup
   [cloud storage logging](https://docs.voxel51.com/enterprise/plugins.html#logs)
-- Blob sign permission, if the plugin uses signed URLs and your cloud platform
-  requires additional permissions
+- For signed URLs, if the plugin uses them
+  ([details](https://docs.voxel51.com/enterprise/installation.html#signed-urls)).
+  Signing is local, so no IAM sign permission is needed:
+  - GCS: an HMAC key or a service account key file.
+    Set `FIFTYONE_GCS_HMAC_ACCESS_ID` and `FIFTYONE_GCS_HMAC_SECRET`
+    (or `FIFTYONE_GCS_HMAC_KEY_FILE`) in the job template's environment.
+    Keyless credentials, such as Workload Identity, cannot sign.
+  - Azure: with an Entra ID identity, a role that includes
+    `generateUserDelegationKey`, such as Storage Blob Data Reader.
+  - S3: nothing extra.
 
 Additionally:
 

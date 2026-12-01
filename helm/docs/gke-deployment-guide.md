@@ -238,6 +238,13 @@ Once your installation is complete,
 browse to `https://<YOUR_DNS_NAME>/settings/cloud_storage_credentials`.
 Add your storage credentials to access sample data.
 
+FiftyOne Enterprise signs Google Cloud Storage media URLs locally,
+so it needs an HMAC key (recommended) or a service account key file.
+Workload Identity and the node's service account cannot sign URLs.
+Enter the HMAC key in the GCP credential's "HMAC access ID" and
+"HMAC secret" fields, or set it for the whole deployment as described in
+[Signing Media URLs](./configure-workload-identity-federation.md#signing-media-urls).
+
 ## Installation Complete
 
 Congratulations!
