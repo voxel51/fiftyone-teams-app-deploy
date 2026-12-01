@@ -231,9 +231,9 @@ cloud storage platform of choice:
 - For signed URLs, if the plugin uses them
   ([details](https://docs.voxel51.com/enterprise/installation.html#signed-urls)).
   Signing is local, so no IAM sign permission is needed:
-  - GCS: an HMAC key or a service account key file.
-    Set `FIFTYONE_GCS_HMAC_ACCESS_ID` and `FIFTYONE_GCS_HMAC_SECRET`
-    (or `FIFTYONE_GCS_HMAC_KEY_FILE`) in your Anyscale job's environment.
+  - GCS: a GCP cloud credential holding a service account key
+    or an HMAC key, or an HMAC key file named by `FIFTYONE_GCS_HMAC_KEY_FILE`
+    in your Anyscale job's environment.
     Keyless credentials, such as an attached service account, cannot sign.
   - Azure: with an Entra ID identity, a role that includes
     `generateUserDelegationKey`, such as Storage Blob Data Reader.

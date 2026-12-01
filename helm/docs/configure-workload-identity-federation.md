@@ -53,8 +53,9 @@ for your media bucket(s) in GCP:
 Workload Identity lets FiftyOne Enterprise read and write your media,
 but it provides no key to sign media URLs with.
 FiftyOne Enterprise signs URLs locally, without a network call,
-so on Google Cloud Storage it also needs an HMAC key (recommended)
-or a service account key file.
+so on Google Cloud Storage it also needs a key that can sign:
+a service account key or an HMAC key,
+added as a GCP cloud credential.
 Without one, signing GCS URLs fails.
 FiftyOne Enterprise does not use the IAM `signBlob` API,
 so neither `iam.serviceAccounts.signBlob` nor
@@ -223,103 +224,61 @@ To configure workload identity via the `terraform`:
 
 ### Signing Media URLs
 
-Google recommends avoiding user-managed service account keys,
-so Voxel51 recommends an HMAC key on a service account
-that can only read your media.
-This service account is separate from the Workload Identity service account.
+FiftyOne Enterprise signs Google Cloud Storage media URLs with
+a service account key or an HMAC key.
+Both are configured the same way, as a GCP cloud credential:
+
+- A service account key reads, writes and signs as its service account.
+- An HMAC key signs, while FiftyOne Enterprise reads and writes
+  as its Workload Identity service account.
+
 For all options, see
 [GCS signing key](https://docs.voxel51.com/enterprise/installation.html#gcs-signing-key).
 
-1. Create the service account:
+1. Create a service account for the key:
 
     ```shell
-    gcloud iam service-accounts create fiftyone-url-signer --project=PROJECT_ID --display-name="FiftyOne URL signer"
+    gcloud iam service-accounts create fiftyone-media --project=PROJECT_ID --display-name="FiftyOne media"
     ```
 
 1. Grant it read access to each media bucket:
 
     ```shell
-    gcloud storage buckets add-iam-policy-binding gs://BUCKET --member="serviceAccount:fiftyone-url-signer@PROJECT_ID.iam.gserviceaccount.com" --role="roles/storage.objectViewer"
+    gcloud storage buckets add-iam-policy-binding gs://BUCKET --member="serviceAccount:fiftyone-media@PROJECT_ID.iam.gserviceaccount.com" --role="roles/storage.objectViewer"
     ```
 
     On a bucket that users upload into with "Upload from this computer",
     grant `roles/storage.objectUser` instead,
     since abandoned uploads are deleted with a signed request.
 
-1. Create the HMAC key:
+1. Create either key:
 
     ```shell
-    gcloud storage hmac create fiftyone-url-signer@PROJECT_ID.iam.gserviceaccount.com --project=PROJECT_ID
+    # A service account key, saved to key.json
+    gcloud iam service-accounts keys create key.json --iam-account=fiftyone-media@PROJECT_ID.iam.gserviceaccount.com
+
+    # Or an HMAC key: keep the access ID and secret it returns
+    gcloud storage hmac create fiftyone-media@PROJECT_ID.iam.gserviceaccount.com --project=PROJECT_ID
     ```
 
-    Keep the access ID and secret it returns.
-    The secret cannot be retrieved later.
+    Neither secret can be retrieved later.
 
-1. Store the key in a Kubernetes Secret:
+1. Browse to `https://<YOUR_DNS_NAME>/settings/cloud_storage_credentials`,
+   click "Add credential" and choose "Google Cloud Platform".
+   Choose "Service account key" to upload `key.json`,
+   or "HMAC key" to enter its access ID and secret.
+   Leave "Buckets" empty to use the key for every bucket,
+   or list the buckets it is for.
+   You can also add it with the Management SDK's
+   `fom.add_cloud_credentials()`.
 
-    ```shell
-    kubectl create secret generic fiftyone-gcs-hmac \
-        --namespace FIFTYONE_NAMESPACE \
-        --from-literal=accessId=HMAC_ACCESS_ID \
-        --from-literal=secret=HMAC_SECRET
-    ```
-
-1. Set `FIFTYONE_GCS_HMAC_ACCESS_ID` and `FIFTYONE_GCS_HMAC_SECRET`
-   on every FiftyOne Enterprise service that signs URLs
-   via `secretEnv` in your `values.yaml`.
-   If you already set `secretEnv` for one of these, add the two entries to it.
-
-    ```yaml
-    apiSettings:
-        secretEnv:
-            FIFTYONE_GCS_HMAC_ACCESS_ID:
-                secretName: fiftyone-gcs-hmac
-                secretKey: accessId
-            FIFTYONE_GCS_HMAC_SECRET:
-                secretName: fiftyone-gcs-hmac
-                secretKey: secret
-    appSettings:
-        secretEnv:
-            FIFTYONE_GCS_HMAC_ACCESS_ID:
-                secretName: fiftyone-gcs-hmac
-                secretKey: accessId
-            FIFTYONE_GCS_HMAC_SECRET:
-                secretName: fiftyone-gcs-hmac
-                secretKey: secret
-    # Only used when `pluginsSettings.enabled: true`
-    pluginsSettings:
-        secretEnv:
-            FIFTYONE_GCS_HMAC_ACCESS_ID:
-                secretName: fiftyone-gcs-hmac
-                secretKey: accessId
-            FIFTYONE_GCS_HMAC_SECRET:
-                secretName: fiftyone-gcs-hmac
-                secretKey: secret
-    delegatedOperatorDeployments:
-        template:
-            secretEnv:
-                FIFTYONE_GCS_HMAC_ACCESS_ID:
-                    secretName: fiftyone-gcs-hmac
-                    secretKey: accessId
-                FIFTYONE_GCS_HMAC_SECRET:
-                    secretName: fiftyone-gcs-hmac
-                    secretKey: secret
-    delegatedOperatorJobTemplates:
-        template:
-            secretEnv:
-                FIFTYONE_GCS_HMAC_ACCESS_ID:
-                    secretName: fiftyone-gcs-hmac
-                    secretKey: accessId
-                FIFTYONE_GCS_HMAC_SECRET:
-                    secretName: fiftyone-gcs-hmac
-                    secretKey: secret
-    ```
-
-Instead of the two variables, you may mount a JSON file
-`{"access_id": "GOOG1E...", "secret": "..."}` on the same services
-and set `FIFTYONE_GCS_HMAC_KEY_FILE` to its path.
-A GCP credential added in Settings > Cloud storage can also carry
-its own HMAC key.
+To sign with one HMAC key for the whole deployment instead,
+for buckets with no GCP cloud credential,
+mount a JSON file `{"access_id": "GOOG1E...", "secret": "..."}`
+from a Kubernetes Secret on `apiSettings`, `appSettings`, `pluginsSettings`,
+`delegatedOperatorDeployments.template` and
+`delegatedOperatorJobTemplates.template` (`volumes` and `volumeMounts`),
+and set `FIFTYONE_GCS_HMAC_KEY_FILE` to its path in each one's `env`.
 
 If creating the key fails, check the organization policy
 `iam.disableServiceAccountKeyCreation`.
@@ -332,13 +291,15 @@ can let one project create the key, then restore the inherited policy:
 
 ```shell
 gcloud resource-manager org-policies disable-enforce iam.disableServiceAccountKeyCreation --project=PROJECT_ID
-# Create the HMAC key, then
+# Create the key, then
 gcloud resource-manager org-policies delete iam.disableServiceAccountKeyCreation --project=PROJECT_ID
 ```
 
 If the organization policy `storage.restrictAuthTypes` denies
-`SERVICE_ACCOUNT_HMAC_SIGNED_REQUESTS`, `in:ALL_HMAC_SIGNED_REQUESTS`, or
-`in:ALL_SIGNED_REQUESTS`, HMAC-signed requests fail with `403`.
+`RSA_SIGNED_REQUESTS` (service account keys),
+`SERVICE_ACCOUNT_HMAC_SIGNED_REQUESTS` or `in:ALL_HMAC_SIGNED_REQUESTS`
+(HMAC keys), or `in:ALL_SIGNED_REQUESTS`,
+URLs signed with that kind of key fail with `403`.
 The projects that hold your media buckets need an exception.
 
 ## Workload Identity With AWS

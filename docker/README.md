@@ -721,39 +721,29 @@ storage credentials in the application context and is providing an alternate
 configuration path.
 
 FiftyOne Enterprise signs Google Cloud Storage media URLs locally,
-so it needs an HMAC key (recommended) or a service account key file.
+so a GCP credential must be a key that can sign:
+choose "Service account key" or "HMAC key" when you add it.
 Credentials without a key, such as a VM's attached service account,
 cannot sign URLs.
-Enter the HMAC key in the GCP credential's "HMAC access ID" and
-"HMAC secret" fields, or set it for the whole deployment:
-add `FIFTYONE_GCS_HMAC_ACCESS_ID` and `FIFTYONE_GCS_HMAC_SECRET`
-to your `.env` file and pass them through in `compose.override.yaml`.
+To create either key, see
+[GCS signing key](https://docs.voxel51.com/enterprise/installation.html#gcs-signing-key).
+
+To sign with one HMAC key for the whole deployment instead,
+for buckets with no GCP cloud credential,
+mount a JSON file `{"access_id": "GOOG1E...", "secret": "..."}`
+into `fiftyone-app`, `teams-api`, `teams-plugins` and your
+delegated operator services (`teams-do` and any others you run),
+and set `FIFTYONE_GCS_HMAC_KEY_FILE` to its path in each one,
+for example in `compose.override.yaml`:
 
 ```yaml
 services:
   fiftyone-app:
     environment:
-      FIFTYONE_GCS_HMAC_ACCESS_ID: ${FIFTYONE_GCS_HMAC_ACCESS_ID}
-      FIFTYONE_GCS_HMAC_SECRET: ${FIFTYONE_GCS_HMAC_SECRET}
-  teams-api:
-    environment:
-      FIFTYONE_GCS_HMAC_ACCESS_ID: ${FIFTYONE_GCS_HMAC_ACCESS_ID}
-      FIFTYONE_GCS_HMAC_SECRET: ${FIFTYONE_GCS_HMAC_SECRET}
-  teams-plugins:
-    environment:
-      FIFTYONE_GCS_HMAC_ACCESS_ID: ${FIFTYONE_GCS_HMAC_ACCESS_ID}
-      FIFTYONE_GCS_HMAC_SECRET: ${FIFTYONE_GCS_HMAC_SECRET}
-  teams-do:
-    environment:
-      FIFTYONE_GCS_HMAC_ACCESS_ID: ${FIFTYONE_GCS_HMAC_ACCESS_ID}
-      FIFTYONE_GCS_HMAC_SECRET: ${FIFTYONE_GCS_HMAC_SECRET}
+      FIFTYONE_GCS_HMAC_KEY_FILE: /opt/secrets/gcs-hmac-key.json
+    volumes:
+      - ./gcs-hmac-key.json:/opt/secrets/gcs-hmac-key.json:ro
 ```
-
-List only the services that your compose files define,
-and add the same entries to any other delegated operator services you run
-(`teams-do-2`, `teams-do-3`, `teams-do-gpu`).
-To create the key, see
-[GCS signing key](https://docs.voxel51.com/enterprise/installation.html#gcs-signing-key).
 
 ### Terms of Service, Privacy, and Imprint URLs
 
@@ -883,9 +873,7 @@ If containers show unhealthy states (e.g., `Restarting`, `Exited`):
 | `FIFTYONE_DO_LEGACY_EXPIRATION_MINUTES`      | The amount of time in minutes that an unmonitored delegated operation can run before being automatically terminated. Default is `FIFTYONE_DO_EXPIRATION_DAYS` converted to minutes. If this field is provided it will override `FIFTYONE_DO_EXPIRATION_DAYS`.                  | No                        |
 | `FIFTYONE_ENCRYPTION_KEY`                    | Used to encrypt storage credentials in MongoDB                                                                                                                                                                                                                                 | Yes                       |
 | `FIFTYONE_ENV`                               | GraphQL verbosity for the `fiftyone-teams-api` service; `production` will not log every GraphQL query, any other value will                                                                                                                                                    | No                        |
-| `FIFTYONE_GCS_HMAC_ACCESS_ID`                | Access ID of the HMAC key used to sign Google Cloud Storage URLs. Needed on GCS unless a service account key file is used. Set in the `fiftyone-app`, `teams-api`, `teams-plugins`, and `teams-do` services.                                                                   | No                        |
-| `FIFTYONE_GCS_HMAC_KEY_FILE`                 | Path to a JSON file `{"access_id": "GOOG1E...", "secret": "..."}` holding the GCS HMAC key; an alternative to `FIFTYONE_GCS_HMAC_ACCESS_ID` and `FIFTYONE_GCS_HMAC_SECRET`. Set in the same services.                                                                          | No                        |
-| `FIFTYONE_GCS_HMAC_SECRET`                   | Secret of the HMAC key used to sign Google Cloud Storage URLs. Set with `FIFTYONE_GCS_HMAC_ACCESS_ID` in the same services.                                                                                                                                                    | No                        |
+| `FIFTYONE_GCS_HMAC_KEY_FILE`                 | Path to a JSON file `{"access_id": "GOOG1E...", "secret": "..."}` holding an HMAC key that signs Google Cloud Storage URLs for buckets with no GCP cloud credential. Set in the `fiftyone-app`, `teams-api`, `teams-plugins`, and `teams-do` services.                         | No                        |
 | `FIFTYONE_LOGGING_FORMAT`                    | The format to use for log messages; `json` or `text`. The default is `text`.                                                                                                                                                                                                   | No                        |
 | `FIFTYONE_MCP_RESOURCE_URL`                  | The URL agent-scoped MCP/CLI tokens are bound to; must equal `CAS_OAUTH_RESOURCE` exactly; defaults to `${BASE_URL}/api/proxy/fiftyone-teams`                                                                                                                                  | No                        |
 | `FIFTYONE_PLUGINS_DIR`                       | Persistent directory inside the containers for plugins to be mounted to. `teams-api` must have write access to this directory, all plugin nodes must have read access to this directory.                                                                                       | No                        |

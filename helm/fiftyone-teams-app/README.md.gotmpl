@@ -757,12 +757,9 @@ for more information.
 
 On Google Cloud Storage, Workload Identity and other keyless credentials let
 FiftyOne Enterprise read and write media but cannot sign media URLs.
-FiftyOne Enterprise signs URLs locally and needs an HMAC key (recommended)
-or a service account key file to do so.
-Set `FIFTYONE_GCS_HMAC_ACCESS_ID` and `FIFTYONE_GCS_HMAC_SECRET` with
-`secretEnv` on `apiSettings`, `appSettings`, `pluginsSettings`,
-`delegatedOperatorDeployments.template`, and
-`delegatedOperatorJobTemplates.template`.
+FiftyOne Enterprise signs URLs locally and needs a service account key
+or an HMAC key to do so.
+Add either key as a GCP cloud credential in Settings > Cloud storage.
 See
 [signing media URLs](https://github.com/voxel51/fiftyone-teams-app-deploy/blob/main/helm/docs/configure-workload-identity-federation.md#signing-media-urls).
 
