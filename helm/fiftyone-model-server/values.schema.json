@@ -392,7 +392,7 @@
         },
         "type": {
           "default": "ClusterIP",
-          "description": "Use `ClusterIP` for callers in this cluster. Use `LoadBalancer` for an\ninference service in another cluster, and set\n`service.loadBalancerSourceRanges` with it.",
+          "description": "Use `ClusterIP` for callers in this cluster. Use `LoadBalancer` for an\ninference service in another cluster, and set\n`service.loadBalancerSourceRanges` and a `token` with it.",
           "title": "type",
           "type": "string"
         }

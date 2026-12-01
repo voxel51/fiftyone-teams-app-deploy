@@ -43,6 +43,12 @@ so a box can run in a separate GPU cluster.
     Set `service.type: LoadBalancer`
     and set `service.loadBalancerSourceRanges`
     to the calling cluster's pod range.
+    A LoadBalancer also needs a token,
+    or the chart refuses to render.
+    The model server serves plain HTTP,
+    so the token crosses the network unencrypted.
+    Keep the load balancer internal,
+    or put a TLS proxy or service mesh in front of it.
     Add your cloud's annotation for an internal load balancer.
     Each pod gets its own load balancer.
     The NetworkPolicy then admits those ranges too.

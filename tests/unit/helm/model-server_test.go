@@ -98,8 +98,13 @@ func (s *modelServerTemplateTest) TestRefusesWhatCannotWork() {
 		},
 		{
 			"loadBalancerOpenToAll",
-			minimal(map[string]string{"service.type": "LoadBalancer"}),
+			minimal(map[string]string{"service.type": "LoadBalancer", "token.value": "test-model-server-token"}),
 			"service.loadBalancerSourceRanges is required",
+		},
+		{
+			"loadBalancerWithNoToken",
+			minimal(map[string]string{"service.type": "LoadBalancer", "service.loadBalancerSourceRanges[0]": "10.0.0.0/8"}),
+			"A LoadBalancer needs a token",
 		},
 		{
 			"graceEndsDuringPreStop",
@@ -426,6 +431,7 @@ func (s *modelServerTemplateTest) TestAutoscaling() {
 		"autoscaling.enabled":                 "true",
 		"resources.requests.cpu":              "4",
 		"service.type":                        "LoadBalancer",
+		"token.value":                         "test-model-server-token",
 		"service.loadBalancerSourceRanges[0]": "10.0.0.0/8",
 	})
 	_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: lb}, s.chartPath, s.releaseName, []string{})
@@ -538,6 +544,7 @@ func (s *modelServerTemplateTest) TestReachableFromAnotherCluster() {
 	services := s.services(minimal(map[string]string{
 		"replicas":                            "2",
 		"service.type":                        "LoadBalancer",
+		"token.value":                         "test-model-server-token",
 		"service.loadBalancerSourceRanges[0]": "10.68.0.0/17",
 		"service.annotations.networking\\.gke\\.io/load-balancer-type": "Internal",
 	}))
@@ -558,6 +565,7 @@ func (s *modelServerTemplateTest) TestReachableFromAnotherCluster() {
 	var policy networkingv1.NetworkPolicy
 	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{
 		"service.type":                        "LoadBalancer",
+		"token.value":                         "test-model-server-token",
 		"service.loadBalancerSourceRanges[0]": "10.68.0.0/17",
 	}), "templates/networkpolicy.yaml"), &policy)
 	peers := policy.Spec.Ingress[0].From
@@ -569,6 +577,7 @@ func (s *modelServerTemplateTest) TestReachableFromAnotherCluster() {
 	only := &helm.Options{
 		SetValues: minimal(map[string]string{
 			"service.type":                        "LoadBalancer",
+			"token.value":                         "test-model-server-token",
 			"service.loadBalancerSourceRanges[0]": "10.68.0.0/17",
 		}),
 		SetJsonValues: map[string]string{"networkPolicy.from": "[]"},

@@ -46,6 +46,12 @@ so a box can run in a separate GPU cluster.
     Set `service.type: LoadBalancer`
     and set `service.loadBalancerSourceRanges`
     to the calling cluster's pod range.
+    A LoadBalancer also needs a token,
+    or the chart refuses to render.
+    The model server serves plain HTTP,
+    so the token crosses the network unencrypted.
+    Keep the load balancer internal,
+    or put a TLS proxy or service mesh in front of it.
     Add your cloud's annotation for an internal load balancer.
     Each pod gets its own load balancer.
     The NetworkPolicy then admits those ranges too.
@@ -257,7 +263,7 @@ Kubernetes: `>=1.31-0`
 | service.annotations | object | `{}` | Service annotations, such as `networking.gke.io/load-balancer-type: Internal`. |
 | service.externalTrafficPolicy | string | `"Local"` | `externalTrafficPolicy` of a LoadBalancer. `Local` keeps the caller's address, which the NetworkPolicy needs to admit callers by range. |
 | service.loadBalancerSourceRanges | list | `[]` | Source ranges a LoadBalancer admits, such as the calling cluster's pod range. Without a `token`, the model server checks no token, so these ranges are its only access control. The NetworkPolicy admits the same ranges. |
-| service.type | string | `"ClusterIP"` | Use `ClusterIP` for callers in this cluster. Use `LoadBalancer` for an inference service in another cluster, and set `service.loadBalancerSourceRanges` with it. |
+| service.type | string | `"ClusterIP"` | Use `ClusterIP` for callers in this cluster. Use `LoadBalancer` for an inference service in another cluster, and set `service.loadBalancerSourceRanges` and a `token` with it. |
 | serviceAccountName | string | `nil` | Service account the pod runs as. |
 | startupProbe.failureThreshold | int | `90` | Startup probe attempts, 10 s apart. The box doesn't listen until it downloads and loads `preload`, so the default allows 15 minutes. |
 | token.secretName | string | `""` | Existing Secret that contains a bearer token under the key `token`. With a token, every call except `/healthz` and `/readyz` needs `Authorization: Bearer <token>`, including `/metrics`. Give the same Secret to the fiftyone-inference chart in `modelServer.tokenSecret`. |

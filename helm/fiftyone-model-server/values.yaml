@@ -243,7 +243,7 @@ startupProbe:
 service:
   # -- Use `ClusterIP` for callers in this cluster. Use `LoadBalancer` for an
   # inference service in another cluster, and set
-  # `service.loadBalancerSourceRanges` with it.
+  # `service.loadBalancerSourceRanges` and a `token` with it.
   type: ClusterIP
   # -- Source ranges a LoadBalancer admits, such as the calling cluster's pod
   # range. Without a `token`, the model server checks no token, so these
