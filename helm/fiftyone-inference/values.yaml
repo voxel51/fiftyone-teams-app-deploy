@@ -118,7 +118,9 @@ storeMode: memory
 # -- Largest request body in bytes. Images are sent inline, so this is large.
 maxBodyBytes: 67108864
 
-# -- Extra environment variables of the inference service, by name.
+# -- Extra environment variables of the inference service, by name. The
+# chart refuses the variables it sets itself, such as `PORT`, `AUTH_MODE` and
+# `BACKENDS`.
 env: {}
 
 # Not set by default, as in the main chart. The service uses its memory limit
@@ -146,7 +148,8 @@ labeler:
     # -- Labeler image tag. Defaults to the chart `appVersion`.
     tag: ""
   # -- Labeler environment variables, by name. They override the ones the
-  # chart sets. The labeler fetches media only from public addresses on port
+  # chart sets, except `FIFTYONE_INFERENCE_TOKEN` and `LABELER_AUTH_MODE`,
+  # which it refuses. The labeler fetches media only from public addresses on port
   # 443 by default. For media in a private object store, set
   # `LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`,
   # `LABELER_FETCH_ALLOWED_PORTS` and, for plain http,

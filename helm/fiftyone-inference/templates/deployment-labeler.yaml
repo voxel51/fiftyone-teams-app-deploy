@@ -1,5 +1,12 @@
 ---
 {{- if include "inference.labeler.enabled" . }}
+{{- /* The chart's token and shared-token auth, which labeler.env would
+otherwise replace */}}
+{{- range list "FIFTYONE_INFERENCE_TOKEN" "LABELER_AUTH_MODE" }}
+{{- if hasKey ($.Values.labeler.env | default dict) . }}
+{{- fail (printf "labeler.env sets %s, which the chart sets for the shared token" .) }}
+{{- end }}
+{{- end }}
 {{- $env := include "inference.labeler.env" . | fromJson }}
 {{- /* Values in labeler.env win */}}
 {{- $env = merge (deepCopy (.Values.labeler.env | default dict)) $env }}

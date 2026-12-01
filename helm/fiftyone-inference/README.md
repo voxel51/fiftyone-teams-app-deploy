@@ -402,12 +402,12 @@ Kubernetes: `>=1.31-0`
 |-----|------|---------|-------------|
 | affinity | object | `{}` | Affinity of both pods. |
 | backends | list | `[]` | Your own backends. The chart adds them to the model server backend in `BACKENDS`. A backend of `kind: openai` is an LLM endpoint (any OpenAI compatible API), and turns on the agentic labeler. On an OpenAI backend with `openaiHosted` and `files`, the labeler uses its model `gpt-6-sol-responses` (`wireFormat: openai-responses`). Otherwise it uses the first model of the first `kind: openai` backend, which needs `wireFormat: openai-chat` and `limits.maxImagesPerRequest`. Either model needs `generation` in its tasks. A backend names the variable that contains its token in `auth.tokenEnv`. Set that variable from a Secret with `secretEnv`. See the README for LLM examples. |
-| env | object | `{}` | Extra environment variables of the inference service, by name. |
+| env | object | `{}` | Extra environment variables of the inference service, by name. The chart refuses the variables it sets itself, such as `PORT`, `AUTH_MODE` and `BACKENDS`. |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy of the inference service and the labeler. |
 | image.repository | string | `"voxel51/inference"` | Inference service image repository. |
 | image.tag | string | `""` | Inference service image tag. Defaults to the chart `appVersion`. |
 | imagePullSecrets | list | `[]` | Image pull secrets for a private registry. |
-| labeler.env | object | `{"LABELER_MAX_IN_FLIGHT_TESTS":"1"}` | Labeler environment variables, by name. They override the ones the chart sets. The labeler fetches media only from public addresses on port 443 by default. For media in a private object store, set `LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`, `LABELER_FETCH_ALLOWED_PORTS` and, for plain http, `LABELER_FETCH_ALLOW_HTTP: "true"`. Lists are JSON strings, such as `'["minio.internal"]'`, not YAML lists. |
+| labeler.env | object | `{"LABELER_MAX_IN_FLIGHT_TESTS":"1"}` | Labeler environment variables, by name. They override the ones the chart sets, except `FIFTYONE_INFERENCE_TOKEN` and `LABELER_AUTH_MODE`, which it refuses. The labeler fetches media only from public addresses on port 443 by default. For media in a private object store, set `LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`, `LABELER_FETCH_ALLOWED_PORTS` and, for plain http, `LABELER_FETCH_ALLOW_HTTP: "true"`. Lists are JSON strings, such as `'["minio.internal"]'`, not YAML lists. |
 | labeler.image.repository | string | `"voxel51/agentic-labeler-cpu"` | Labeler image repository. |
 | labeler.image.tag | string | `""` | Labeler image tag. Defaults to the chart `appVersion`. |
 | labeler.resources | object | `{"limits":{},"requests":{}}` | Labeler container resources. |

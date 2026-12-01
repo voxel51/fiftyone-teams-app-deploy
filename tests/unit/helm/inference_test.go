@@ -341,6 +341,25 @@ func (s *inferenceTemplateTest) TestOnlyThisNamespaceCallsTheService() {
 	s.ErrorContains(err, "could not find template")
 }
 
+// env, secretEnv and labeler.env can't replace the variables the chart sets
+// for auth, the port or the backends
+func (s *inferenceTemplateTest) TestRefusesTheChartsOwnVariables() {
+	for name, testCase := range map[string]struct {
+		values   map[string]string
+		expected string
+	}{
+		"authOff":       {withToken(map[string]string{"env.AUTH_MODE": "none"}), "env or secretEnv sets AUTH_MODE"},
+		"otherPort":     {withToken(map[string]string{"env.PORT": "9090"}), "env or secretEnv sets PORT"},
+		"secretToken":   {withToken(map[string]string{"secretEnv.AUTH_SHARED_TOKEN.secretName": "mine", "secretEnv.AUTH_SHARED_TOKEN.secretKey": "token"}), "env or secretEnv sets AUTH_SHARED_TOKEN"},
+		"backends":      {withToken(map[string]string{"env.BACKENDS": "[]"}), "env or secretEnv sets BACKENDS"},
+		"labelerAuth":   {withLlm(map[string]string{"labeler.env.LABELER_AUTH_MODE": "none"}), "labeler.env sets LABELER_AUTH_MODE"},
+		"labelerBearer": {withLlm(map[string]string{"labeler.env.FIFTYONE_INFERENCE_TOKEN": "x"}), "labeler.env sets FIFTYONE_INFERENCE_TOKEN"},
+	} {
+		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: testCase.values}, s.chartPath, s.releaseName, []string{})
+		s.ErrorContains(err, testCase.expected, name)
+	}
+}
+
 func (s *inferenceTemplateTest) TestLabelerSettings() {
 	deployment := s.deployment(withLlm(map[string]string{
 		"sharedToken.value":                       "",

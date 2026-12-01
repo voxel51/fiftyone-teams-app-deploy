@@ -17,7 +17,7 @@
       "type": "array"
     },
     "env": {
-      "description": "Extra environment variables of the inference service, by name.",
+      "description": "Extra environment variables of the inference service, by name. The\nchart refuses the variables it sets itself, such as `PORT`, `AUTH_MODE` and\n`BACKENDS`.",
       "required": [],
       "title": "env",
       "type": "object"
@@ -66,7 +66,7 @@
       "description": "The shared agentic labeling service. It runs when a backend has\n`kind: openai`. It calls `gpt-6-sol-responses` on an OpenAI backend with\n`openaiHosted` and `files`, otherwise the first model of the first\n`kind: openai` backend.",
       "properties": {
         "env": {
-          "description": "Labeler environment variables, by name. They override the ones the\nchart sets. The labeler fetches media only from public addresses on port\n443 by default. For media in a private object store, set\n`LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`,\n`LABELER_FETCH_ALLOWED_PORTS` and, for plain http,\n`LABELER_FETCH_ALLOW_HTTP: \"true\"`. Lists are JSON strings, such as\n`'[\"minio.internal\"]'`, not YAML lists.",
+          "description": "Labeler environment variables, by name. They override the ones the\nchart sets, except `FIFTYONE_INFERENCE_TOKEN` and `LABELER_AUTH_MODE`,\nwhich it refuses. The labeler fetches media only from public addresses on port\n443 by default. For media in a private object store, set\n`LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`,\n`LABELER_FETCH_ALLOWED_PORTS` and, for plain http,\n`LABELER_FETCH_ALLOW_HTTP: \"true\"`. Lists are JSON strings, such as\n`'[\"minio.internal\"]'`, not YAML lists.",
           "properties": {
             "LABELER_MAX_IN_FLIGHT_TESTS": {
               "default": 1,
