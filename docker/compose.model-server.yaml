@@ -57,6 +57,14 @@ services:
       TORCH_HOME: /models/torch
     ports:
       - ${MODEL_SERVER_BIND_ADDRESS:-127.0.0.1}:${MODEL_SERVER_BIND_PORT:-8080}:8080
+    # Healthy once its preload models are loaded (/readyz). Weights download
+    # on a first start, so allow it time
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15m
     restart: always
     volumes:
       - model-weights:/models
