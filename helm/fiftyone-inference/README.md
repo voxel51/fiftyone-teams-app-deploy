@@ -420,10 +420,10 @@ Kubernetes: `>=1.31-0`
 | modelServer.tokenSecret | string | `""` | Existing Secret that contains the model servers' bearer token under the key `token`. Use the fiftyone-model-server chart's token Secret: `<name>-token` when it sets `token.value`, or your own Secret. Leave it empty when the model servers check no token. |
 | modelServer.urls | list | `[]` | One URL per model server box. When set, the service uses these instead of `name` and `replicas`. Use it for model servers in another namespace or cluster. |
 | nodeSelector | object | `{}` | Node selector of both pods. |
-| podSecurityContext | object | `{}` | Pod security context of both pods, added to `runAsNonRoot: true`, `runAsUser: 1000` and `runAsGroup: 1000`. You can't set those to false or 0. |
+| podSecurityContext | object | `{}` | Pod security context of both pods, added to `runAsNonRoot: true`, `runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp profile. You can't set those to false or 0. |
 | resources | object | `{"limits":{},"requests":{}}` | Inference service container resources. |
 | secretEnv | object | `{}` | Environment variables of the inference service from existing Secrets, such as the LLM token a backend's `auth.tokenEnv` names. |
-| securityContext | object | `{}` | Container security context of both pods, added to `allowPrivilegeEscalation: false`. |
+| securityContext | object | `{}` | Container security context of both pods, added to `allowPrivilegeEscalation: false` and dropping all capabilities. |
 | sharedToken.secretName | string | `""` | Existing Secret that contains the shared token under the key `token`. Every caller sends this token, including FiftyOne Enterprise and the labeler. |
 | sharedToken.value | string | `""` | The shared token. When `sharedToken.secretName` is empty, the chart creates the Secret `<release>-token` from it. Use at least 32 characters, or the service won't start. Generate one with `openssl rand -hex 32`. |
 | storeMode | string | `"memory"` | Where the catalog and per organization model settings live. `memory` loses the settings at restart. `mongo` needs `MONGO_URI` in `secretEnv`. |

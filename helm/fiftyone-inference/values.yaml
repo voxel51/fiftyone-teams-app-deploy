@@ -169,12 +169,12 @@ labeler:
     #   memory: 4Gi
 
 # -- Pod security context of both pods, added to `runAsNonRoot: true`,
-# `runAsUser: 1000` and `runAsGroup: 1000`. You can't set those to false or
-# 0.
+# `runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp
+# profile. You can't set those to false or 0.
 podSecurityContext: {}
 
 # -- Container security context of both pods, added to
-# `allowPrivilegeEscalation: false`.
+# `allowPrivilegeEscalation: false` and dropping all capabilities.
 securityContext: {}
 
 # -- Node selector of both pods.

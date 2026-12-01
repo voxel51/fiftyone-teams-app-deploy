@@ -41,7 +41,7 @@ Pod settings both pods share. Values override the security defaults key by key.
 */}}
 {{- define "inference.podSettings" -}}
 securityContext:
-  {{- toYaml (merge (deepCopy (.Values.podSecurityContext | default dict)) (dict "runAsNonRoot" true "runAsUser" 1000 "runAsGroup" 1000)) | nindent 2 }}
+  {{- toYaml (merge (deepCopy (.Values.podSecurityContext | default dict)) (dict "runAsNonRoot" true "runAsUser" 1000 "runAsGroup" 1000 "seccompProfile" (dict "type" "RuntimeDefault"))) | nindent 2 }}
 {{- with .Values.nodeSelector }}
 nodeSelector:
   {{- toYaml . | nindent 2 }}
@@ -58,7 +58,7 @@ tolerations:
 
 {{- define "inference.securityContext" -}}
 securityContext:
-  {{- toYaml (merge (deepCopy (.Values.securityContext | default dict)) (dict "allowPrivilegeEscalation" false)) | nindent 2 }}
+  {{- toYaml (merge (deepCopy (.Values.securityContext | default dict)) (dict "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL")))) | nindent 2 }}
 {{- end }}
 
 {{/*

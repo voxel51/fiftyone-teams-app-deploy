@@ -203,7 +203,7 @@
       "type": "object"
     },
     "podSecurityContext": {
-      "description": "Pod security context of both pods, added to `runAsNonRoot: true`,\n`runAsUser: 1000` and `runAsGroup: 1000`. You can't set those to false or\n0.",
+      "description": "Pod security context of both pods, added to `runAsNonRoot: true`,\n`runAsUser: 1000`, `runAsGroup: 1000` and the `RuntimeDefault` seccomp\nprofile. You can't set those to false or 0.",
       "required": [],
       "title": "podSecurityContext",
       "type": "object"
@@ -234,7 +234,7 @@
       "type": "object"
     },
     "securityContext": {
-      "description": "Container security context of both pods, added to\n`allowPrivilegeEscalation: false`.",
+      "description": "Container security context of both pods, added to\n`allowPrivilegeEscalation: false` and dropping all capabilities.",
       "required": [],
       "title": "securityContext",
       "type": "object"
