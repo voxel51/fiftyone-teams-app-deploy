@@ -101,8 +101,8 @@
         },
         "terminationGracePeriodSeconds": {
           "default": 600,
-          "description": "Seconds a stopping pod gets to finish its running work, including\nvideo propagations, before Kubernetes stops it.",
-          "minimum": 0,
+          "description": "Seconds a stopping pod gets to finish its running work, including\nvideo propagations, before Kubernetes stops it. It counts from the start\nof `preStopSeconds`, so it must be longer.",
+          "minimum": 1,
           "title": "terminationGracePeriodSeconds",
           "type": "integer"
         }
@@ -170,6 +170,7 @@
         "count": {
           "default": 1,
           "description": "GPUs requested when `gpu.enabled`.",
+          "minimum": 1,
           "title": "count",
           "type": "integer"
         },
@@ -228,6 +229,7 @@
     "maxLoadedModels": {
       "default": 6,
       "description": "Most models to keep loaded at once. The box unloads the least recently\nused model first.",
+      "minimum": 1,
       "title": "maxLoadedModels",
       "type": "integer"
     },
@@ -391,6 +393,7 @@
         "failureThreshold": {
           "default": 90,
           "description": "Startup probe attempts, 10 s apart. The box doesn't listen until it\ndownloads and loads `preload`, so the default allows 15 minutes.",
+          "minimum": 1,
           "title": "failureThreshold",
           "type": "integer"
         }

@@ -1,3 +1,8 @@
+{{- /* The kubelet counts the grace period from the start of preStop, so a
+shorter one kills the pod before the server hears it is stopping */}}
+{{- if le (int .Values.drain.terminationGracePeriodSeconds) (int .Values.drain.preStopSeconds) }}
+{{- fail "drain.terminationGracePeriodSeconds must be longer than drain.preStopSeconds, or the pod stops before it drains" }}
+{{- end }}
 {{- $persistence := .Values.weights.persistence }}
 {{- if and $persistence.enabled $persistence.existingClaim (gt (int (include "model-server.maxPods" .)) 1) }}
 {{- fail "weights.persistence.existingClaim takes one pod: a ReadWriteOnce claim cannot be shared. Leave it empty for a claim per pod" }}

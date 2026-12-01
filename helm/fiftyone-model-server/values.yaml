@@ -63,10 +63,11 @@ drain:
   preStopSeconds: 45
   # @schema
   # type: integer
-  # minimum: 0
+  # minimum: 1
   # @schema
   # -- Seconds a stopping pod gets to finish its running work, including
-  # video propagations, before Kubernetes stops it.
+  # video propagations, before Kubernetes stops it. It counts from the start
+  # of `preStopSeconds`, so it must be longer.
   terminationGracePeriodSeconds: 600
 
 image:
@@ -107,6 +108,10 @@ allowedModelKwargs: []
 # addresses.
 allowedMediaPrefixes: []
 
+# @schema
+# type: integer
+# minimum: 1
+# @schema
 # -- Most models to keep loaded at once. The box unloads the least recently
 # used model first.
 maxLoadedModels: 6
@@ -160,6 +165,10 @@ gpu:
   # -- Request GPUs. When off, the box runs on CPU. CPU is enough for small
   # models such as SigLIP, but too slow for SAM2 or video.
   enabled: false
+  # @schema
+  # type: integer
+  # minimum: 1
+  # @schema
   # -- GPUs requested when `gpu.enabled`.
   count: 1
 
@@ -207,6 +216,10 @@ weights:
   sizeLimit:
 
 startupProbe:
+  # @schema
+  # type: integer
+  # minimum: 1
+  # @schema
   # -- Startup probe attempts, 10 s apart. The box doesn't listen until it
   # downloads and loads `preload`, so the default allows 15 minutes.
   failureThreshold: 90

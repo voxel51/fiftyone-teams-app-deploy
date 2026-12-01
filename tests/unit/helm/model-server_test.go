@@ -101,6 +101,11 @@ func (s *modelServerTemplateTest) TestRefusesWhatCannotWork() {
 			"service.loadBalancerSourceRanges is required",
 		},
 		{
+			"graceEndsDuringPreStop",
+			minimal(map[string]string{"drain.terminationGracePeriodSeconds": "45"}),
+			"drain.terminationGracePeriodSeconds must be longer than drain.preStopSeconds",
+		},
+		{
 			"envSetsThePort",
 			minimal(map[string]string{"env.MODEL_SERVER_PORT": "9090"}),
 			"env.MODEL_SERVER_PORT: the chart sets this variable",
@@ -120,6 +125,17 @@ func (s *modelServerTemplateTest) TestRefusesWhatCannotWork() {
 			minimal(map[string]string{"networkPolicy.from": "null"}),
 			"networkPolicy.from is required",
 		},
+	}
+
+	// Values the schema refuses, which Kubernetes would default or reject
+	for name, values := range map[string]map[string]string{
+		"noStartupAttempts": minimal(map[string]string{"startupProbe.failureThreshold": "0"}),
+		"noGpus":            minimal(map[string]string{"gpu.count": "0"}),
+		"noLoadedModels":    minimal(map[string]string{"maxLoadedModels": "0"}),
+		"noGracePeriod":     minimal(map[string]string{"drain.terminationGracePeriodSeconds": "0"}),
+	} {
+		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: values}, s.chartPath, s.releaseName, []string{})
+		s.ErrorContains(err, "minimum", name)
 	}
 
 	for _, testCase := range testCases {
