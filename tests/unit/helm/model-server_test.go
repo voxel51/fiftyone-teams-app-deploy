@@ -528,6 +528,13 @@ func (s *modelServerTemplateTest) TestRollsWhenTheSettingsChange() {
 
 	s.NotEqual(checksum(minimal(nil)), checksum(minimal(map[string]string{"preload[1]": "qwen3-vl-embedding-2b-torch"})))
 	s.Equal(checksum(minimal(nil)), checksum(minimal(map[string]string{"gpu.enabled": "true"})))
+
+	// The ConfigMap's labels, which carry the chart version and the release,
+	// restart nothing
+	var other appsv1.StatefulSet
+	output := helm.RenderTemplate(s.T(), &helm.Options{SetValues: minimal(nil)}, s.chartPath, "other-release", []string{"templates/statefulset.yaml"})
+	helm.UnmarshalK8SYaml(s.T(), output, &other)
+	s.Equal(checksum(minimal(nil)), other.Spec.Template.Annotations["checksum/config"])
 }
 
 // An optional bearer token, from a Secret

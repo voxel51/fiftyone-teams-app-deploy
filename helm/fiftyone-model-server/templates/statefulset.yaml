@@ -32,7 +32,9 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- /* Only the settings: the labels carry the chart version, and a
+        restart reloads every model */}}
+        checksum/config: {{ (include (print $.Template.BasePath "/configmap.yaml") . | fromYaml).data | toJson | sha256sum }}
         {{- if and .Values.token.value (not .Values.token.secretName) }}
         # The token is read at start only
         checksum/token: {{ .Values.token.value | toString | sha256sum }}
