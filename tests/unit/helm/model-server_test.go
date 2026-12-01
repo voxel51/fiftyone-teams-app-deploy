@@ -586,3 +586,21 @@ func (s *modelServerTemplateTest) TestOptionalToken() {
 	s.Equal("/readyz", container.ReadinessProbe.HTTPGet.Path)
 	s.Empty(container.ReadinessProbe.HTTPGet.HTTPHeaders)
 }
+
+// A busy box gets time to answer, so it is not restarted or dropped from its
+// Service mid-run
+func (s *modelServerTemplateTest) TestProbesWaitForABusyBox() {
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/statefulset.yaml"), &set)
+	container := set.Spec.Template.Spec.Containers[0]
+
+	s.Equal(int32(10), container.StartupProbe.PeriodSeconds)
+	s.Equal(int32(5), container.StartupProbe.TimeoutSeconds)
+	s.Equal(int32(90), container.StartupProbe.FailureThreshold)
+	s.Equal(int32(30), container.LivenessProbe.PeriodSeconds)
+	s.Equal(int32(5), container.LivenessProbe.TimeoutSeconds)
+	s.Equal(int32(3), container.LivenessProbe.FailureThreshold)
+	s.Equal(int32(10), container.ReadinessProbe.PeriodSeconds)
+	s.Equal(int32(5), container.ReadinessProbe.TimeoutSeconds)
+	s.Equal(int32(3), container.ReadinessProbe.FailureThreshold)
+}

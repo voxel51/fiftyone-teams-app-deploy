@@ -119,19 +119,26 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: {{ .Values.startupProbe.failureThreshold }}
-          # 503 after repeated GPU out of memory errors, so a sick box restarts
+          # 503 after repeated GPU out of memory errors, so a sick box restarts.
+          # A box busy loading or running a model can take seconds to answer,
+          # so every probe waits 5 s rather than the default 1 s
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
             periodSeconds: 30
+            timeoutSeconds: 5
             failureThreshold: 3
           # 503 while nothing is loaded
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
       {{- if not (and $persistence.enabled (not $persistence.existingClaim)) }}
       volumes:
         - name: weights
