@@ -4855,7 +4855,7 @@
           "description": "  ENV_VAR_NAME:\n    secretName: the-pre-existing-secret\n    secretKey: the-key-in-the-secret",
           "properties": {
             "pullPolicy": {
-              "default": "IfNotPresent",
+              "default": "Always",
               "description": "Instruct when the kubelet should pull (download) the specified image.\nOne of `IfNotPresent`, `Always` or `Never`. [Reference][image-pull-policy].",
               "oneOf": [
                 {
@@ -4891,7 +4891,7 @@
           "properties": {
             "enabled": {
               "default": true,
-              "description": "Controls whether the chart managed ingress (when `ingress.enabled:\ntrue`) routes `voxel51ApiSettings.ingress.path` on the host\n`teamsAppSettings.dnsName` to `voxel51-api`. When the ingress is managed\noutside the chart, add the same rule there.",
+              "description": "Controls whether the chart managed ingress (when `ingress.enabled:\ntrue`) routes `voxel51ApiSettings.ingress.path` on the host\n`teamsAppSettings.dnsName` to `voxel51-api`. The rule is placed before\nthe rules of `ingress.paths`. Set this to `false` when `ingress.paths`\nalready has a rule for the path, or to route it elsewhere. When the\ningress is managed outside the chart, add the same rule there.",
               "title": "enabled",
               "type": "boolean"
             },
@@ -4966,6 +4966,32 @@
           "description": "Annotations for pods for `voxel51-api`. [Reference][annotations].",
           "required": [],
           "title": "podAnnotations",
+          "type": "object"
+        },
+        "podDisruptionBudget": {
+          "description": "Pod Disruption Budget for pods for `voxel51-api`. [Reference][pod-disruption-budget].",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Whether a pod disruption budget is enabled for `voxel51-api`.",
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "minAvailable": {
+              "default": "",
+              "description": "Sets the minimum available or maximum unavailable replicas for the deployment object.\nEither integers or percentages supported.\n`maxUnavailable` is also supported, however, only one setting can be used at a time.\nIf both are set, `minAvailable` will be preferred.",
+              "required": [],
+              "title": "minAvailable",
+              "type": [
+                "integer",
+                "string",
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "podDisruptionBudget",
           "type": "object"
         },
         "podSecurityContext": {
@@ -5157,12 +5183,45 @@
           "title": "service",
           "type": "object"
         },
+        "startup": {
+          "properties": {
+            "failureThreshold": {
+              "default": 30,
+              "description": "Number of times to retry the startup probe for `voxel51-api`. [Reference][probes].",
+              "title": "failureThreshold",
+              "type": "integer"
+            },
+            "periodSeconds": {
+              "default": 2,
+              "description": "How often (in seconds) to perform the startup probe for `voxel51-api`. [Reference][probes].",
+              "title": "periodSeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 5,
+              "description": "Number of seconds after which the startup probe times out for `voxel51-api`. [Reference][probes].",
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "startup",
+          "type": "object"
+        },
         "tolerations": {
           "description": "Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations].",
           "items": {
             "required": []
           },
           "title": "tolerations",
+          "type": "array"
+        },
+        "topologySpreadConstraints": {
+          "description": "Control how Pods are spread across your distributed footprint.\nLabel selectors will be defaulted to those of the `voxel51-api` deployment. [Reference][topology-spread-constraints].",
+          "items": {
+            "required": []
+          },
+          "title": "topologySpreadConstraints",
           "type": "array"
         },
         "updateStrategy": {

@@ -1,0 +1,25 @@
+{{- if and .Values.voxel51ApiSettings.enabled .Values.voxel51ApiSettings.podDisruptionBudget.enabled }}
+{{- $s := .Values.voxel51ApiSettings }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "voxel51-api.name" . }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    app: {{ include "voxel51-api.name" . }}
+    {{- include "voxel51-api.labels" . | nindent 4 }}
+    {{- with $s.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if $s.podDisruptionBudget.minAvailable }}
+  minAvailable: {{ $s.podDisruptionBudget.minAvailable }}
+  {{- else if $s.podDisruptionBudget.maxUnavailable }}
+  maxUnavailable: {{ $s.podDisruptionBudget.maxUnavailable }}
+  {{- else }}
+  {{- fail "You must set either 'minAvailable' or 'maxUnavailable' for the PodDisruptionBudget." }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "voxel51-api.selectorLabels" . | nindent 6 }}
+{{- end }}

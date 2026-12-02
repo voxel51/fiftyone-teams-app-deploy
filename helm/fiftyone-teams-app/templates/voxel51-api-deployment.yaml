@@ -42,7 +42,7 @@ spec:
           securityContext:
             {{- toYaml $s.securityContext | nindent 12 }}
           image: "{{ $s.image.repository }}:{{ $s.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ $s.image.pullPolicy | default "IfNotPresent" }}
+          imagePullPolicy: {{ $s.image.pullPolicy | default "Always" }}
           env:
             {{- include "voxel51-api.env-vars-list" . | indent 12 }}
           ports:
@@ -66,6 +66,13 @@ spec:
             failureThreshold: {{ $s.readiness.failureThreshold }}
             periodSeconds: {{ $s.readiness.periodSeconds }}
             timeoutSeconds: {{ $s.readiness.timeoutSeconds }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: {{ $s.startup.failureThreshold }}
+            periodSeconds: {{ $s.startup.periodSeconds }}
+            timeoutSeconds: {{ $s.startup.timeoutSeconds }}
           resources:
             {{- toYaml $s.resources | nindent 12 }}
           {{- with $s.volumeMounts }}
@@ -83,6 +90,10 @@ spec:
       {{- with $s.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $s.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- include "fiftyone-teams-app.commonTopologySpreadConstraints" (dict "constraints" $s.topologySpreadConstraints "selectorLabels" "voxel51-api.selectorLabels" "context" $) | nindent 8 }}
       {{- end }}
       {{- with $s.volumes }}
       volumes:

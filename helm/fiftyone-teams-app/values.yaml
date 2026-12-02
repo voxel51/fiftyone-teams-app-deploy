@@ -2043,7 +2043,7 @@ voxel51ApiSettings:
     # @schema
     # -- Instruct when the kubelet should pull (download) the specified image.
     # One of `IfNotPresent`, `Always` or `Never`. [Reference][image-pull-policy].
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
     # -- Container image for `voxel51-api`.
     repository: voxel51/voxel51-api
     # -- Image tag for `voxel51-api`. Defaults to the chart version.
@@ -2051,8 +2051,10 @@ voxel51ApiSettings:
   ingress:
     # -- Controls whether the chart managed ingress (when `ingress.enabled:
     # true`) routes `voxel51ApiSettings.ingress.path` on the host
-    # `teamsAppSettings.dnsName` to `voxel51-api`. When the ingress is managed
-    # outside the chart, add the same rule there.
+    # `teamsAppSettings.dnsName` to `voxel51-api`. The rule is placed before
+    # the rules of `ingress.paths`. Set this to `false` when `ingress.paths`
+    # already has a rule for the path, or to route it elsewhere. When the
+    # ingress is managed outside the chart, add the same rule there.
     enabled: true
     # -- Ingress path for `voxel51-api`. The SDK and the CLI expect `/api/v1`
     # on the host of the app.
@@ -2076,6 +2078,19 @@ voxel51ApiSettings:
   nodeSelector: {}
   # -- Annotations for pods for `voxel51-api`. [Reference][annotations].
   podAnnotations: {}
+  # -- Pod Disruption Budget for pods for `voxel51-api`. [Reference][pod-disruption-budget].
+  podDisruptionBudget:
+    # -- Whether a pod disruption budget is enabled for `voxel51-api`.
+    enabled: false
+    # @schema
+    # type: ["integer", "string", "number", "null"]
+    # @schema
+    # -- Sets the minimum available or maximum unavailable replicas for the deployment object.
+    # Either integers or percentages supported.
+    # `maxUnavailable` is also supported, however, only one setting can be used at a time.
+    # If both are set, `minAvailable` will be preferred.
+    minAvailable:
+    # maxUnavailable: ""
   # -- Pod-level security attributes and common container settings for `voxel51-api`.
   # [Reference][security-context].
   podSecurityContext:
@@ -2110,6 +2125,13 @@ voxel51ApiSettings:
     capabilities:
       drop:
         - ALL
+  startup:
+    # -- Number of times to retry the startup probe for `voxel51-api`. [Reference][probes].
+    failureThreshold: 30
+    # -- How often (in seconds) to perform the startup probe for `voxel51-api`. [Reference][probes].
+    periodSeconds: 2
+    # -- Number of seconds after which the startup probe times out for `voxel51-api`. [Reference][probes].
+    timeoutSeconds: 5
   service:
     # -- Service annotations for `voxel51-api`. [Reference][annotations].
     annotations: {}
@@ -2128,6 +2150,9 @@ voxel51ApiSettings:
     type: ClusterIP
   # -- Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations].
   tolerations: []
+  # -- Control how Pods are spread across your distributed footprint.
+  # Label selectors will be defaulted to those of the `voxel51-api` deployment. [Reference][topology-spread-constraints].
+  topologySpreadConstraints: []
   # -- The strategy used to replace old pods with new ones for `voxel51-api`.
   # [Reference][upgrade-strategies].
   updateStrategy:

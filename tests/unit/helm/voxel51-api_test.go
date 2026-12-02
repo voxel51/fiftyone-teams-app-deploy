@@ -17,6 +17,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	policyv1 "k8s.io/api/policy/v1"
 )
 
 type voxel51ApiTemplateTest struct {
@@ -45,6 +46,7 @@ func TestVoxel51ApiTemplate(t *testing.T) {
 func (s *voxel51ApiTemplateTest) TestDisabledByDefault() {
 	for _, template := range []string{
 		"templates/voxel51-api-deployment.yaml",
+		"templates/voxel51-api-pdb.yaml",
 		"templates/voxel51-api-service.yaml",
 	} {
 		_, err := helm.RenderTemplateE(s.T(), &helm.Options{}, s.chartPath, s.releaseName, []string{template})
@@ -78,6 +80,10 @@ func (s *voxel51ApiTemplateTest) TestDeployment() {
 	s.Equal("voxel51/voxel51-api:1.2.3", container.Image)
 	s.Equal("/health", container.LivenessProbe.HTTPGet.Path)
 	s.Equal("/ready", container.ReadinessProbe.HTTPGet.Path)
+	s.Equal("/health", container.StartupProbe.HTTPGet.Path)
+	s.Equal(int32(30), container.StartupProbe.FailureThreshold)
+	s.Equal(corev1.PullAlways, container.ImagePullPolicy)
+	s.Nil(deployment.Spec.Template.Spec.TopologySpreadConstraints)
 
 	values := map[string]string{}
 	secrets := map[string]string{}
@@ -114,6 +120,76 @@ func (s *voxel51ApiTemplateTest) TestDeployment() {
 	// Storage is what the organization configured in the app.
 	s.Equal("1", values["V51_STORAGE_REGISTERED_ROOTS"])
 	s.Equal("1", values["V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS"])
+}
+
+// Constraints without a label selector select the pods of the deployment.
+func (s *voxel51ApiTemplateTest) TestTopologySpreadConstraints() {
+	options := &helm.Options{SetValues: map[string]string{
+		"voxel51ApiSettings.enabled":                                        "true",
+		"voxel51ApiSettings.topologySpreadConstraints[0].maxSkew":           "1",
+		"voxel51ApiSettings.topologySpreadConstraints[0].topologyKey":       "topology.kubernetes.io/zone",
+		"voxel51ApiSettings.topologySpreadConstraints[0].whenUnsatisfiable": "DoNotSchedule",
+	}}
+	output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{"templates/voxel51-api-deployment.yaml"})
+
+	var deployment appsv1.Deployment
+	helm.UnmarshalK8SYaml(s.T(), output, &deployment)
+
+	constraints := deployment.Spec.Template.Spec.TopologySpreadConstraints
+	s.Len(constraints, 1)
+	s.Equal(int32(1), constraints[0].MaxSkew)
+	s.Equal("topology.kubernetes.io/zone", constraints[0].TopologyKey)
+	s.Equal(corev1.DoNotSchedule, constraints[0].WhenUnsatisfiable)
+	s.Equal(deployment.Spec.Selector.MatchLabels, constraints[0].LabelSelector.MatchLabels)
+}
+
+// Off unless asked for, and then only with voxel51-api itself.
+func (s *voxel51ApiTemplateTest) TestPodDisruptionBudget() {
+	templates := []string{"templates/voxel51-api-pdb.yaml"}
+
+	for _, values := range []map[string]string{
+		{"voxel51ApiSettings.enabled": "true"},
+		{
+			"voxel51ApiSettings.podDisruptionBudget.enabled":      "true",
+			"voxel51ApiSettings.podDisruptionBudget.minAvailable": "1",
+		},
+	} {
+		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: values}, s.chartPath, s.releaseName, templates)
+		s.ErrorContains(err, "could not find template")
+	}
+
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: map[string]string{
+		"voxel51ApiSettings.enabled":                     "true",
+		"voxel51ApiSettings.podDisruptionBudget.enabled": "true",
+	}}, s.chartPath, s.releaseName, templates)
+	s.ErrorContains(err, "You must set either 'minAvailable' or 'maxUnavailable' for the PodDisruptionBudget.")
+
+	testCases := []struct {
+		key      string
+		value    string
+		expected func(pdb policyv1.PodDisruptionBudget) string
+	}{
+		{"minAvailable", "1", func(pdb policyv1.PodDisruptionBudget) string { return pdb.Spec.MinAvailable.String() }},
+		{"maxUnavailable", "25%", func(pdb policyv1.PodDisruptionBudget) string { return pdb.Spec.MaxUnavailable.String() }},
+	}
+	for _, testCase := range testCases {
+		options := &helm.Options{SetValues: map[string]string{
+			"voxel51ApiSettings.enabled":                             "true",
+			"voxel51ApiSettings.labels.color":                        "blue",
+			"voxel51ApiSettings.podDisruptionBudget.enabled":         "true",
+			"voxel51ApiSettings.podDisruptionBudget." + testCase.key: testCase.value,
+		}}
+		output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, templates)
+
+		var pdb policyv1.PodDisruptionBudget
+		helm.UnmarshalK8SYaml(s.T(), output, &pdb)
+
+		s.Equal("voxel51-api", pdb.ObjectMeta.Name)
+		s.Equal("blue", pdb.ObjectMeta.Labels["color"])
+		s.Equal(testCase.value, testCase.expected(pdb))
+		s.Equal("voxel51-api", pdb.Spec.Selector.MatchLabels["app.kubernetes.io/name"])
+		s.Equal(s.releaseName, pdb.Spec.Selector.MatchLabels["app.kubernetes.io/instance"])
+	}
 }
 
 // Metrics are never reachable through the Service.
