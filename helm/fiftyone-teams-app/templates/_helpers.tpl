@@ -299,6 +299,15 @@ Common Init Containers
 {{/*
 Create a merged list of environment variables for delegated-operator-executor
 */}}
+{{- /*
+Python that exits nonzero unless the database at FIFTYONE_DATABASE_URI answers
+a ping. Its server selection timeout must stay below the probes' default
+timeoutSeconds (30), or the kubelet kills it before pymongo reports the error.
+*/}}
+{{- define "delegated-operator-deployments.database-ping" -}}
+import os, pymongo; pymongo.MongoClient(os.environ["FIFTYONE_DATABASE_URI"], serverSelectionTimeoutMS=10000).admin.command("ping")
+{{- end }}
+
 {{- define "delegated-operator-deployments.env-vars-list" }}
 - name: POD_NAME
   valueFrom:
