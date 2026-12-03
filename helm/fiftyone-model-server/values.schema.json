@@ -176,7 +176,7 @@
         },
         "enabled": {
           "default": false,
-          "description": "Request GPUs. When off, the box runs on CPU. CPU is enough for small\nmodels such as SigLIP, but too slow for SAM2 or video.",
+          "description": "Request GPUs. When off, the box runs on CPU. CPU is enough for small\nmodels such as SigLIP, but too slow for SAM2 or video. When on, the chart\nalso sets `LD_LIBRARY_PATH` to GKE's NVIDIA driver path, unless\n`env.LD_LIBRARY_PATH` is set.",
           "title": "enabled",
           "type": "boolean"
         }

@@ -198,6 +198,29 @@ func (s *modelServerTemplateTest) TestSettings() {
 	s.Equal("4", config.Data["FIFTYONE_SAM2_PROPAGATION_CONCURRENCY"])
 	s.Equal("4", config.Data["FIFTYONE_SAM2_VIDEO_CACHE_SIZE"])
 	s.Equal("16", config.Data["FIFTYONE_SAM2_FEATURE_CACHE_SIZE"])
+	_, hasPath := config.Data["LD_LIBRARY_PATH"]
+	s.False(hasPath)
+}
+
+// On GKE the NVIDIA driver is outside the default library path
+func (s *modelServerTemplateTest) TestGpuFindsTheDriver() {
+	pathOf := func(values map[string]string) string {
+		var config corev1.ConfigMap
+		helm.UnmarshalK8SYaml(s.T(), s.render(minimal(values), "templates/configmap.yaml"), &config)
+		return config.Data["LD_LIBRARY_PATH"]
+	}
+
+	s.Equal("/usr/local/nvidia/lib64", pathOf(map[string]string{"gpu.enabled": "true"}))
+	s.Equal("/opt/nvidia/lib", pathOf(map[string]string{"gpu.enabled": "true", "env.LD_LIBRARY_PATH": "/opt/nvidia/lib"}))
+	s.Equal("/opt/nvidia/lib", pathOf(map[string]string{"env.LD_LIBRARY_PATH": "/opt/nvidia/lib"}))
+
+	// null drops it, as it drops any env default
+	var config corev1.ConfigMap
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{"gpu.enabled": "true", "env.LD_LIBRARY_PATH": "null", "env.FIFTYONE_SAM2_LAZY_FRAMES": "null"}), "templates/configmap.yaml"), &config)
+	_, hasPath := config.Data["LD_LIBRARY_PATH"]
+	s.False(hasPath)
+	_, hasLazy := config.Data["FIFTYONE_SAM2_LAZY_FRAMES"]
+	s.False(hasLazy)
 }
 
 func (s *modelServerTemplateTest) TestOneBoxOnCpu() {
@@ -638,7 +661,8 @@ func (s *modelServerTemplateTest) TestRollsWhenTheSettingsChange() {
 	}
 
 	s.NotEqual(checksum(minimal(nil)), checksum(minimal(map[string]string{"preload[1]": "qwen3-vl-embedding-2b-torch"})))
-	s.Equal(checksum(minimal(nil)), checksum(minimal(map[string]string{"gpu.enabled": "true"})))
+	s.NotEqual(checksum(minimal(nil)), checksum(minimal(map[string]string{"gpu.enabled": "true"})))
+	s.Equal(checksum(minimal(nil)), checksum(minimal(map[string]string{"gpu.count": "2"})))
 
 	// The ConfigMap's labels, which carry the chart version and the release,
 	// restart nothing

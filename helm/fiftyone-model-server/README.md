@@ -128,6 +128,14 @@ so a box can run in a separate GPU cluster.
 - **GPU.**
   `gpu.enabled` requests `gpu.count` GPUs.
   Use `nodeSelector` and `tolerations` to place pods on your GPU nodes.
+  On GKE Autopilot with a compute class,
+  set only the `cloud.google.com/compute-class` node selector,
+  not a `cloud.google.com/gke-accelerator` one.
+  On any cluster, `gpu.enabled` sets `LD_LIBRARY_PATH`
+  to `/usr/local/nvidia/lib64`, where GKE mounts the NVIDIA driver.
+  It replaces any `LD_LIBRARY_PATH` the image sets.
+  To use another path, set `env.LD_LIBRARY_PATH`.
+  To drop it, set it to `null`.
   Small models such as SigLIP work on CPU.
   SAM2 and video models are too slow on CPU
   for the inference service's timeouts.
@@ -253,7 +261,7 @@ Kubernetes: `>=1.31-0`
 | drain.terminationGracePeriodSeconds | int | `600` | Seconds a stopping pod gets to finish its running work, including video propagations, before Kubernetes stops it. It counts from the start of `preStopSeconds`, so it must be longer. |
 | env | object | `{"FIFTYONE_SAM2_FEATURE_CACHE_SIZE":"16","FIFTYONE_SAM2_LAZY_FRAMES":"1","FIFTYONE_SAM2_PROPAGATION_CONCURRENCY":"4","FIFTYONE_SAM2_VIDEO_CACHE_SIZE":"4"}` | Environment variables, by name. The defaults are the SAM2 video settings of the SaaS boxes. They decode frames on demand instead of the whole clip, and size propagation and caches for a 48 GB GPU. Set a variable to `null` to remove it. The chart refuses the variables it sets from other values, such as `MODEL_SERVER_PORT` and `HF_HOME`. |
 | gpu.count | int | `1` | GPUs requested when `gpu.enabled`. |
-| gpu.enabled | bool | `false` | Request GPUs. When off, the box runs on CPU. CPU is enough for small models such as SigLIP, but too slow for SAM2 or video. |
+| gpu.enabled | bool | `false` | Request GPUs. When off, the box runs on CPU. CPU is enough for small models such as SigLIP, but too slow for SAM2 or video. When on, the chart also sets `LD_LIBRARY_PATH` to GKE's NVIDIA driver path, unless `env.LD_LIBRARY_PATH` is set. |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. |
 | image.repository | string | `nil` | Container image repository. Required, because the image isn't published yet. |
 | image.tag | string | `nil` | Container image tag. Required. |

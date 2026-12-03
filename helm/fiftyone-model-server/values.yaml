@@ -178,7 +178,9 @@ token:
 
 gpu:
   # -- Request GPUs. When off, the box runs on CPU. CPU is enough for small
-  # models such as SigLIP, but too slow for SAM2 or video.
+  # models such as SigLIP, but too slow for SAM2 or video. When on, the chart
+  # also sets `LD_LIBRARY_PATH` to GKE's NVIDIA driver path, unless
+  # `env.LD_LIBRARY_PATH` is set.
   enabled: false
   # @schema
   # type: integer

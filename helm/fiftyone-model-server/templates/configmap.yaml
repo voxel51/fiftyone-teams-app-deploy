@@ -27,6 +27,12 @@ data:
   FIFTYONE_MODEL_ZOO_DIR: /models/zoo
   HF_HOME: /models/hf
   TORCH_HOME: /models/torch
+  {{- if and .Values.gpu.enabled (not (hasKey (.Values.env | default dict) "LD_LIBRARY_PATH")) }}
+  # Where GKE mounts the NVIDIA driver. Without it torch runs on CPU
+  LD_LIBRARY_PATH: /usr/local/nvidia/lib64
+  {{- end }}
   {{- range $name, $value := .Values.env }}
+  {{- if not (kindIs "invalid" $value) }}
   {{ $name }}: {{ $value | quote }}
+  {{- end }}
   {{- end }}
