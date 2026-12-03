@@ -37,11 +37,13 @@ Non empty when a backend is an LLM endpoint, which turns the labeler on.
 {{- end }}
 
 {{/*
-Pod settings both pods share. Values override the security defaults key by key.
+Pod settings both pods share.
 */}}
 {{- define "inference.podSettings" -}}
+{{- with .Values.podSecurityContext }}
 securityContext:
-  {{- toYaml (merge (deepCopy (.Values.podSecurityContext | default dict)) (dict "runAsNonRoot" true "runAsUser" 1000 "runAsGroup" 1000)) | nindent 2 }}
+  {{- toYaml . | nindent 2 }}
+{{- end }}
 {{- with .Values.nodeSelector }}
 nodeSelector:
   {{- toYaml . | nindent 2 }}
@@ -57,8 +59,10 @@ tolerations:
 {{- end }}
 
 {{- define "inference.securityContext" -}}
+{{- with .Values.securityContext }}
 securityContext:
-  {{- toYaml (merge (deepCopy (.Values.securityContext | default dict)) (dict "allowPrivilegeEscalation" false)) | nindent 2 }}
+  {{- toYaml . | nindent 2 }}
+{{- end }}
 {{- end }}
 
 {{/*

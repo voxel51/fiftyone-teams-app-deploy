@@ -1,10 +1,10 @@
 ---
-# FiftyOne inference service: FiftyOne Enterprise sends it embeddings,
-# predictions, segmentation and LLM calls, and it routes them to the model
-# server at MODEL_SERVER_URL (compose.model-server.yaml) or to your LLM
-# endpoint. See the Inference Service section of docker/README.md.
+# FiftyOne inference service. FiftyOne Enterprise sends it embeddings,
+# predictions, segmentation and LLM calls. It routes them to the model server
+# at MODEL_SERVER_URL (compose.model-server.yaml) or to your LLM endpoint.
+# See the Inference Service section of docker/README.md.
 #
-# Activate by adding this file to your usual `-f` set, for example with the
+# To turn it on, add this file to your usual `-f` set. For example, with the
 # model server on the same worker:
 #
 #   docker compose \
@@ -14,38 +14,41 @@
 #     -f compose.model-server.yaml \
 #     -f compose.inference.yaml \
 #     -f compose.override.yaml \
-#     up -d
+#     up \
+#     --detach
 #
-# With an LLM backend, also run the shared agentic labeler: set
+# With an LLM backend, also run the shared agentic labeler. To run it, set
 # `COMPOSE_PROFILES=labeler` in .env, or add `--profile labeler`.
 services:
   inference:
     image: voxel51/inference:v2.28.0
     environment:
-      # Every caller sends this token. At least 32 characters, or the service
-      # refuses to start.
+      # Every caller sends this token. Use at least 32 characters, or the
+      # service won't start.
       AUTH_MODE: shared-token
       AUTH_SHARED_TOKEN: ${INFERENCE_SHARED_TOKEN:?INFERENCE_SHARED_TOKEN is required}
-      # Each call is admitted against the license of the org it names: list
-      # one file per org, comma separated, in LICENSE_KEY_FILE_PATHS
+      # The service admits a call only with a valid license for the org it
+      # names. List one file per org, comma separated, in
+      # LICENSE_KEY_FILE_PATHS
       BILLING_MODE: license
       LICENSE_KEY_FILE_PATHS: ${LICENSE_KEY_FILE_PATHS:-/opt/fiftyone/licenses/license}
       MAX_BODY_BYTES: ${INFERENCE_MAX_BODY_BYTES:-67108864}
-      # The model servers' bearer token, the same as theirs. Empty: none
+      # The model servers' bearer token, the same one they check. Leave it
+      # empty when they check no token
       MODEL_SERVER_TOKEN: ${MODEL_SERVER_TOKEN:-}
       PORT: 8080
       STORE_MODE: memory
-      # The model server, whose models the service reads from it (GET
-      # /models). The default URL is compose.model-server.yaml on this
+      # The model server. The service reads the server's models from its
+      # GET /models. The default URL is compose.model-server.yaml on this
       # worker. To add an LLM, set BACKENDS in compose.override.yaml.
       BACKENDS: |
         - kind: model-server
           id: model-server
-          # A bearer token when MODEL_SERVER_TOKEN is set, else none
+          # Sends a bearer token when MODEL_SERVER_TOKEN is set
           auth: ${MODEL_SERVER_TOKEN:+{mode: bearer-token, tokenEnv: MODEL_SERVER_TOKEN}}
           baseUrl: ${MODEL_SERVER_URL:-http://model-server:8080}
-    # Sized with the service: its 320 s drain of the calls in flight and the
-    # rest of its shutdown
+    # Long enough for the service's 320 s drain of the calls in flight and
+    # the rest of its shutdown
     stop_grace_period: 360s
     restart: always
     volumes:
@@ -55,7 +58,7 @@ services:
         read_only: true
 
   # Checks the shared token, then trusts the organization its callers name.
-  # Only containers of this project reach it
+  # Only containers of this project can reach it
   inference-labeler:
     image: voxel51/agentic-labeler-cpu:v2.28.0
     profiles: ["labeler"]
@@ -65,14 +68,16 @@ services:
       # Callers send the shared token, FIFTYONE_INFERENCE_TOKEN
       LABELER_AUTH_MODE: shared-token
       LABELER_CONFIG_FILE: /app/configs/remote-gpt-6-sol.json
-      # Jobs at once. Each holds its images in memory, about 3.4 GiB at most.
+      # Jobs to run at once. Each job keeps its images in memory, up to about
+      # 3.4 GiB.
       LABELER_MAX_IN_FLIGHT_TESTS: 1
       LABELER_SERVICE_MODE: shared
-    # The 150 s drain of the jobs in flight and the rest of its shutdown
+    # Long enough for the 150 s drain of the jobs in flight and the rest of
+    # its shutdown
     stop_grace_period: 180s
     restart: always
 
-  # Runs the labeler's Run on CPU, as a delegated operator worker: FiftyOne
+  # Runs the labeler's Run on CPU, as a delegated operator worker. FiftyOne
   # Enterprise queues each run to it (LABELER_DELEGATION_TARGET), and it calls
   # the LLM through the inference service
   inference-labeler-runs:

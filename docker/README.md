@@ -770,7 +770,8 @@ To add the inference service:
       -f compose.model-server.yaml \
       -f compose.inference.yaml \
       -f compose.override.yaml \
-      up -d
+      up \
+      --detach
     ```
 
 #### Add an LLM and the agentic labeler
@@ -970,7 +971,8 @@ docker compose \
   -f compose.delegated-operators.yaml \
   -f compose.model-server.yaml \
   -f compose.override.yaml \
-  up -d
+  up \
+  --detach
 ```
 
 To run it on another worker:
@@ -983,7 +985,20 @@ To run it on another worker:
 1. Start the model server alone:
 
    ```shell
-   docker compose -f compose.model-server.yaml up -d
+   docker compose \
+     -f compose.model-server.yaml \
+     up \
+     --detach
+   ```
+
+   For a GPU, add the GPU file:
+
+   ```shell
+   docker compose \
+     -f compose.model-server.yaml \
+     -f compose.model-server.gpu.yaml \
+     up \
+     --detach
    ```
 
 For NVIDIA GPUs,

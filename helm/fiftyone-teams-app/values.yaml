@@ -1349,16 +1349,16 @@ fiftyoneMq:
 # -- Container image registry keys. [Reference][image-pull-secrets].
 imagePullSecrets: []
 
-# Connection to the fiftyone-inference chart. Sets its env on fiftyone-app,
-# teams-plugins and the delegated operators. A name set in a component's own
-# `env` or `secretEnv` wins.
+# Connection to the fiftyone-inference chart. The chart sets its env on
+# fiftyone-app, teams-plugins and the delegated operators. A variable set in a
+# component's own `env` or `secretEnv` overrides it.
 inference:
   # -- URL of the inference service, such as `http://inference:8080`. If you
   # leave it empty, the chart sets no inference env. A component that sets
   # `FIFTYONE_INFERENCE_URL` in its own `env` or `secretEnv` still uses it.
   url: ""
-  # -- Existing Secret holding the inference service's shared token under the
-  # key `token`. Needed with `inference.url`.
+  # -- Existing Secret that contains the inference service's shared token
+  # under the key `token`. Required with `inference.url`.
   tokenSecret: ""
   # -- The org for calls with no user, such as builtin services. With one org,
   # set it to the `organizationId` in that org's license. With several orgs,
@@ -1367,7 +1367,8 @@ inference:
   tenantId: ""
   labeler:
     # -- URL of the inference chart's labeler, such as
-    # `http://inference-labeler:8080`. Needs `inference.url`. Empty: no labeler.
+    # `http://inference-labeler:8080`. Requires `inference.url`. Leave it empty
+    # to run without the labeler.
     url: ""
 
 ingress:

@@ -18,46 +18,47 @@ imagePullSecrets: []
 #   type: string
 #   minLength: 1
 # @schema
-# -- Existing Secrets holding the FiftyOne Enterprise licenses, one per org,
-# under the key `license`: the ones the fiftyone-teams-app chart mounts for
-# CAS (its `fiftyoneLicenseSecrets`). Each call is admitted against the
-# license of the org it names: unexpired, it admits every call, expired, none.
-# A new org's license needs a restart.
+# -- Existing Secrets that contain the FiftyOne Enterprise licenses, one per
+# org, under the key `license`. Use the ones the fiftyone-teams-app chart
+# mounts for CAS, its `fiftyoneLicenseSecrets`. The service admits a call
+# only while the license of the org it names hasn't expired. Restart the
+# service after you add an org's license.
 licenseSecrets:
   - fiftyone-license
 
 sharedToken:
-  # -- Existing Secret holding the shared token under the key `token`. Every
-  # caller sends this token: FiftyOne Enterprise and the labeler.
+  # -- Existing Secret that contains the shared token under the key `token`.
+  # Every caller sends this token, including FiftyOne Enterprise and the
+  # labeler.
   secretName: ""
-  # -- The shared token, used to create the Secret `<release>-token` when
-  # `sharedToken.secretName` is empty. At least 32 characters, or the service
-  # refuses to start. Generate one with `openssl rand -hex 32`.
+  # -- The shared token. When `sharedToken.secretName` is empty, the chart
+  # creates the Secret `<release>-token` from it. Use at least 32 characters,
+  # or the service won't start. Generate one with `openssl rand -hex 32`.
   value: ""
 
 modelServer:
-  # -- Declare the model server backend: the service reads its models from
-  # the model servers, so a model server upgrade brings the new ones. Off
-  # leaves only `backends`.
+  # -- Declare the model server backend. The service reads its models from
+  # the model servers, so a model server upgrade brings its new models. When
+  # off, the service uses only `backends`.
   enabled: true
   # @schema
   # type: string
   # minLength: 1
   # @schema
-  # -- Name of the fiftyone-model-server release in this namespace: its
-  # release name, or its `nameOverride`.
+  # -- Name of the fiftyone-model-server release in this namespace, or its
+  # `nameOverride` if it sets one.
   name: model-server
   # @schema
   # type: integer
   # minimum: 1
   # @schema
-  # -- Its `replicas`. The model servers are then
-  # `http://<name>-<i>:8080` for i from 0, one per pod.
+  # -- The model server release's `replicas`. The service then reaches one
+  # box per pod at `http://<name>-<i>:8080`, where i starts at 0.
   replicas: 1
-  # -- Existing Secret holding the model servers' bearer token under the key
-  # `token`: the fiftyone-model-server chart's `token` (its Secret
-  # `<name>-token` from `token.value`, or your own). Empty: the model servers
-  # check no token.
+  # -- Existing Secret that contains the model servers' bearer token under
+  # the key `token`. Use the fiftyone-model-server chart's token Secret:
+  # `<name>-token` when it sets `token.value`, or your own Secret. Leave it
+  # empty when the model servers check no token.
   tokenSecret: ""
   # @schema
   # type: array
@@ -65,21 +66,22 @@ modelServer:
   #   type: string
   #   minLength: 1
   # @schema
-  # -- The model servers, one URL per box, used instead of `name` and
-  # `replicas` when set: for model servers in another namespace or cluster.
+  # -- One URL per model server box. When set, the service uses these
+  # instead of `name` and `replicas`. Use it for model servers in another
+  # namespace or cluster.
   urls: []
-  # -- Existing Secret holding the model servers in an endpoint file, under
-  # the key `endpoints.json`, used instead of `name`, `replicas` and `urls`
-  # when set: for model servers behind a gateway. The service re-reads it, so
-  # a box list change needs no restart. Each entry names the backend
-  # `model-server`:
+  # -- Existing Secret that contains an endpoint file of model servers under
+  # the key `endpoints.json`. When set, the service uses it instead of `name`,
+  # `replicas` and `urls`. Use it for model servers behind a gateway. The
+  # service rereads the file, so you can change the list of boxes without a
+  # restart. Each entry names the backend `model-server`:
   # `{"endpoints": [{"id": "box-0", "backend": "model-server", "url": "http://..."}]}`.
   endpointsSecret: ""
   # -- Find the model servers by DNS instead of `replicas`, `urls` or
-  # `endpointsSecret`: each ready pod of the release `name`'s headless
-  # Service `<name>-headless` is a box, so pods its autoscaler adds and
-  # removes join and leave the pool with no change here. Needs an inference
-  # image with ENDPOINTS_DNS.
+  # `endpointsSecret`. Each ready pod behind the headless Service
+  # `<name>-headless` is a box. So when the model server's autoscaler adds or
+  # removes pods, they join or leave the pool with no change here. Needs an
+  # inference image that supports ENDPOINTS_DNS.
   dns: false
 
 # @schema
@@ -87,15 +89,16 @@ modelServer:
 # items:
 #   type: object
 # @schema
-# -- Your own backends, added to the shipped model server backend in
+# -- Your own backends. The chart adds them to the model server backend in
 # `BACKENDS`. A backend of `kind: openai` is an LLM endpoint (any OpenAI
 # compatible API), and turns on the agentic labeler. On an OpenAI backend with
 # `openaiHosted` and `files`, the labeler uses its model `gpt-6-sol-responses`
 # (`wireFormat: openai-responses`). Otherwise it uses the first model of the
 # first `kind: openai` backend, which needs `wireFormat: openai-chat` and
-# `limits.maxImagesPerRequest`. Either needs `generation` in its tasks. A
-# backend names its token's variable in `auth.tokenEnv`, set from a Secret
-# with `secretEnv`. See the README for LLM examples.
+# `limits.maxImagesPerRequest`. Either model needs `generation` in its
+# tasks. A backend names the variable that contains its token in
+# `auth.tokenEnv`. Set that variable from a Secret with `secretEnv`. See the
+# README for LLM examples.
 backends: []
 
 # -- Environment variables of the inference service from existing Secrets,
@@ -115,12 +118,15 @@ storeMode: memory
 # -- Largest request body in bytes. Images are sent inline, so this is large.
 maxBodyBytes: 67108864
 
-# -- Extra environment variables of the inference service, by name.
+# -- Extra environment variables of the inference service, by name. The
+# chart refuses the variables it sets itself, such as `PORT`, `AUTH_MODE` and
+# `BACKENDS`.
 env: {}
 
-# Not set by default, as in the main chart. The service sizes how many request
-# bodies it holds at once from its memory limit, and refuses to start when the
-# limit cannot hold one `maxBodyBytes` body: 1Gi holds two 64 MiB bodies.
+# Not set by default, as in the main chart. The service uses its memory limit
+# to set how many request bodies it keeps in memory at once. It won't start
+# if the limit can't fit one `maxBodyBytes` body. For example, 1Gi fits two
+# 64 MiB bodies.
 # To set them, uncomment and adjust, and remove the curly braces after
 # `limits:` and `requests:`.
 # -- Inference service container resources.
@@ -141,8 +147,9 @@ labeler:
     repository: voxel51/agentic-labeler-cpu
     # -- Labeler image tag. Defaults to the chart `appVersion`.
     tag: ""
-  # -- Labeler environment variables, by name. They win over the ones the
-  # chart sets. The labeler fetches media only from public addresses on port
+  # -- Labeler environment variables, by name. They override the ones the
+  # chart sets, except `FIFTYONE_INFERENCE_TOKEN` and `LABELER_AUTH_MODE`,
+  # which it refuses. The labeler fetches media only from public addresses on port
   # 443 by default. For media in a private object store, set
   # `LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`,
   # `LABELER_FETCH_ALLOWED_PORTS` and, for plain http,
@@ -152,7 +159,8 @@ labeler:
     # @schema
     # type: ["string", "integer"]
     # @schema
-    # Jobs at once. Each holds its images in memory, about 3.4 GiB at most.
+    # Jobs to run at once. Each job keeps its images in memory, up to about
+    # 3.4 GiB.
     LABELER_MAX_IN_FLIGHT_TESTS: "1"
   # Not set by default. One job at once needs about 4Gi of memory.
   # -- Labeler container resources.
@@ -163,13 +171,39 @@ labeler:
     #   cpu: 1
     #   memory: 4Gi
 
-# -- Pod security context of both pods, added to `runAsNonRoot: true`,
-# `runAsUser: 1000` and `runAsGroup: 1000`. Those cannot be set to false or 0.
-podSecurityContext: {}
+networkPolicy:
+  # -- Admit only `networkPolicy.from` to the inference service and the
+  # labeler. Both trust the organization their callers name, so leave this on
+  # unless the cluster doesn't enforce NetworkPolicies.
+  enabled: true
+  # -- NetworkPolicy peers that can call the inference service and the
+  # labeler. By default, every pod in this namespace, which includes FiftyOne
+  # Enterprise and its delegated operator jobs when they run here. For
+  # FiftyOne Enterprise in another namespace, add a peer with a
+  # `namespaceSelector` for it.
+  from:
+    - podSelector: {}
 
-# -- Container security context of both pods, added to
-# `allowPrivilegeEscalation: false`.
-securityContext: {}
+# -- Pod security context of both pods. [Reference][security-context].
+# UID/GID 1000 matches the images. The defaults satisfy the Pod Security
+# Standard `restricted`. Your values merge into these. To drop a default,
+# set it to `null`.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container security context of both pods.
+# [Reference][container-security-context]. The defaults satisfy the Pod
+# Security Standard `restricted`. Your values merge into these. To drop a
+# default, set it to `null`.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
 
 # -- Node selector of both pods.
 nodeSelector: {}

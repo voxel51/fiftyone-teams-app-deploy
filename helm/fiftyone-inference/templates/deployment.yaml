@@ -1,4 +1,11 @@
 ---
+{{- /* A second copy of a variable the chart sets would win, and could turn
+off auth or move the port away from the Service and probes */}}
+{{- range list "PORT" "AUTH_MODE" "AUTH_SHARED_TOKEN" "BILLING_MODE" "LICENSE_KEY_FILE_PATHS" "STORE_MODE" "MAX_BODY_BYTES" "BACKENDS" "ENDPOINTS_FILE" "ENDPOINTS_DNS" "MODEL_SERVER_TOKEN" }}
+{{- if or (hasKey ($.Values.env | default dict) .) (hasKey ($.Values.secretEnv | default dict) .) }}
+{{- fail (printf "env or secretEnv sets %s, which the chart sets. Use the chart's value for it instead" .) }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,8 +27,8 @@ spec:
         # The token is read at start only
         checksum/token: {{ . | trim | sha256sum }}
       {{- end }}
+      # No chart version, so a new chart version alone restarts nothing
       labels:
-        {{- include "inference.chartLabels" . | nindent 8 }}
         {{- include "inference.selectorLabels" . | nindent 8 }}
         # The fiftyone-model-server chart admits callers with this label
         app: inference

@@ -68,6 +68,7 @@ func TestDockerComposeModelServer(t *testing.T) {
 		require.Equal(t, "", *service.Environment["MODEL_SERVER_TOKEN"])
 		require.Equal(t, "registry.example/model-server:v1", service.Image)
 		require.Equal(t, "always", service.Restart)
+		require.Equal(t, "10m0s", service.StopGracePeriod.String())
 		// Healthy once its preload models are loaded, with time to download
 		// them on a first start
 		require.NotNil(t, service.HealthCheck)
@@ -137,11 +138,20 @@ func TestDockerComposeModelServer(t *testing.T) {
 		require.Equal(t, "1", *service.Environment["FIFTYONE_SAM2_VIDEO_CACHE_SIZE"])
 		require.Equal(t, "256", *service.Environment["FIFTYONE_SAM2_FEATURE_CACHE_SIZE"])
 
-		// Beside FiftyOne Enterprise, in the app's -f set
+		// Beside FiftyOne Enterprise, in the app's -f set, where the app's env
+		// files change none of its settings
+		alone, err := aloneProject(t, dir, []string{modelServerImageEnv})
+		require.NoError(t, err, dir)
+		aloneService, err := alone.GetService("model-server")
+		require.NoError(t, err)
 		project, err = modelServerProject(t, dir, []string{"compose.yaml", "compose.model-server.yaml"}, []string{modelServerImageEnv})
 		require.NoError(t, err, dir)
 		require.Contains(t, project.ServiceNames(), "model-server", dir)
 		require.Contains(t, project.ServiceNames(), "fiftyone-app", dir)
+		beside, err := project.GetService("model-server")
+		require.NoError(t, err)
+		require.Equal(t, aloneService.Environment, beside.Environment, dir)
+		require.Equal(t, aloneService.Ports, beside.Ports, dir)
 
 		// No image, no start
 		_, err = aloneProject(t, dir, nil)

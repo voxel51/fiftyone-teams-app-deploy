@@ -202,6 +202,8 @@ func (s *inferenceTemplateTest) TestLicenseModeWithTheModelServer() {
 
 	// The fiftyone-model-server chart admits callers with this label
 	s.Equal("inference", deployment.Spec.Template.Labels["app"])
+	// No chart version, so a new chart version alone restarts nothing
+	s.NotContains(deployment.Spec.Template.Labels, "helm.sh/chart")
 	s.Equal("/healthz", container.LivenessProbe.HTTPGet.Path)
 	s.Equal("/readyz", container.ReadinessProbe.HTTPGet.Path)
 	s.Equal(int64(10), container.Lifecycle.PreStop.Sleep.Seconds)
@@ -274,6 +276,7 @@ func (s *inferenceTemplateTest) TestLabelerWithAnLlm() {
 	env := envOf(container)
 
 	s.Equal("inference-labeler", deployment.Name)
+	s.NotContains(deployment.Spec.Template.Labels, "helm.sh/chart")
 	s.Equal(int32(1), *deployment.Spec.Replicas)
 	s.Equal("voxel51/agentic-labeler-cpu:v2.28.0", container.Image)
 	s.Equal("shared", env["LABELER_SERVICE_MODE"].Value)
@@ -317,6 +320,62 @@ func (s *inferenceTemplateTest) TestLabelerWithAnLlm() {
 	s.Nil(policy.Spec.Ingress[0].From[0].NamespaceSelector)
 	s.Len(policy.Spec.Ingress[0].Ports, 1)
 	s.Equal(int32(8080), policy.Spec.Ingress[0].Ports[0].Port.IntVal)
+}
+
+// The service trusts the organization its callers name, so only pods in
+// this namespace may call it
+func (s *inferenceTemplateTest) TestOnlyThisNamespaceCallsTheService() {
+	deployment := s.deployment(withToken(nil), "templates/deployment.yaml")
+	var policy networkingv1.NetworkPolicy
+	helm.UnmarshalK8SYaml(s.T(), s.render(withToken(nil), "templates/networkpolicy.yaml"), &policy)
+	s.Equal("inference", policy.Name)
+	s.Equal(deployment.Spec.Selector.MatchLabels, policy.Spec.PodSelector.MatchLabels)
+	s.Equal([]networkingv1.PolicyType{networkingv1.PolicyTypeIngress}, policy.Spec.PolicyTypes)
+	s.Len(policy.Spec.Ingress, 1)
+	s.Len(policy.Spec.Ingress[0].From, 1)
+	s.Empty(policy.Spec.Ingress[0].From[0].PodSelector.MatchLabels)
+	s.Nil(policy.Spec.Ingress[0].From[0].NamespaceSelector)
+	s.Equal(int32(8080), policy.Spec.Ingress[0].Ports[0].Port.IntVal)
+
+	// FiftyOne Enterprise in another namespace, for both policies
+	other := &helm.Options{SetValues: withLlm(nil), SetJsonValues: map[string]string{
+		"networkPolicy.from": `[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"fiftyone"}}}]`,
+	}}
+	for _, template := range []string{"templates/networkpolicy.yaml", "templates/networkpolicy-labeler.yaml"} {
+		helm.UnmarshalK8SYaml(s.T(), helm.RenderTemplate(s.T(), other, s.chartPath, s.releaseName, []string{template}), &policy)
+		s.Len(policy.Spec.Ingress[0].From, 1, template)
+		s.Equal("fiftyone", policy.Spec.Ingress[0].From[0].NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"], template)
+	}
+
+	// An empty list would admit everyone
+	empty := &helm.Options{SetValues: withLlm(nil), SetJsonValues: map[string]string{"networkPolicy.from": "[]"}}
+	_, err := helm.RenderTemplateE(s.T(), empty, s.chartPath, s.releaseName, []string{})
+	s.ErrorContains(err, "networkPolicy.from is required")
+
+	// Off, neither policy renders
+	for _, template := range []string{"templates/networkpolicy.yaml", "templates/networkpolicy-labeler.yaml"} {
+		_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: withLlm(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{template})
+		s.ErrorContains(err, "could not find template", template)
+	}
+}
+
+// env, secretEnv and labeler.env can't replace the variables the chart sets
+// for auth, the port or the backends
+func (s *inferenceTemplateTest) TestRefusesTheChartsOwnVariables() {
+	for name, testCase := range map[string]struct {
+		values   map[string]string
+		expected string
+	}{
+		"authOff":       {withToken(map[string]string{"env.AUTH_MODE": "none"}), "env or secretEnv sets AUTH_MODE"},
+		"otherPort":     {withToken(map[string]string{"env.PORT": "9090"}), "env or secretEnv sets PORT"},
+		"secretToken":   {withToken(map[string]string{"secretEnv.AUTH_SHARED_TOKEN.secretName": "mine", "secretEnv.AUTH_SHARED_TOKEN.secretKey": "token"}), "env or secretEnv sets AUTH_SHARED_TOKEN"},
+		"backends":      {withToken(map[string]string{"env.BACKENDS": "[]"}), "env or secretEnv sets BACKENDS"},
+		"labelerAuth":   {withLlm(map[string]string{"labeler.env.LABELER_AUTH_MODE": "none"}), "labeler.env sets LABELER_AUTH_MODE"},
+		"labelerBearer": {withLlm(map[string]string{"labeler.env.FIFTYONE_INFERENCE_TOKEN": "x"}), "labeler.env sets FIFTYONE_INFERENCE_TOKEN"},
+	} {
+		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: testCase.values}, s.chartPath, s.releaseName, []string{})
+		s.ErrorContains(err, testCase.expected, name)
+	}
 }
 
 func (s *inferenceTemplateTest) TestLabelerSettings() {
@@ -503,13 +562,17 @@ func (s *inferenceTemplateTest) TestPodSettings() {
 		s.True(*spec.SecurityContext.RunAsNonRoot, template)
 		s.Equal(int64(1000), *spec.SecurityContext.RunAsUser, template)
 		s.Equal(int64(1000), *spec.SecurityContext.RunAsGroup, template)
+		s.Equal(corev1.SeccompProfileTypeRuntimeDefault, spec.SecurityContext.SeccompProfile.Type, template)
 		s.False(*spec.Containers[0].SecurityContext.AllowPrivilegeEscalation, template)
+		s.Equal([]corev1.Capability{"ALL"}, spec.Containers[0].SecurityContext.Capabilities.Drop, template)
 		s.Empty(spec.NodeSelector, template)
 		s.Empty(spec.Tolerations, template)
 		s.Nil(spec.Affinity, template)
 
 		spec = s.deployment(withLlm(map[string]string{
-			"podSecurityContext.runAsNonRoot":        "false",
+			// A platform that assigns its own UID and GID, such as OpenShift
+			"podSecurityContext.runAsUser":           "null",
+			"podSecurityContext.runAsGroup":          "null",
 			"podSecurityContext.fsGroup":             "1000",
 			"securityContext.readOnlyRootFilesystem": "true",
 			"nodeSelector.pool":                      "cpu",
@@ -520,11 +583,15 @@ func (s *inferenceTemplateTest) TestPodSettings() {
 			"imagePullSecrets[0].name": "registry",
 			"image.pullPolicy":         "Always",
 		}), template).Spec.Template.Spec
-		// Never root, whatever the values say
+		// Your values merge into the defaults, and null drops one
+		s.Nil(spec.SecurityContext.RunAsUser, template)
+		s.Nil(spec.SecurityContext.RunAsGroup, template)
 		s.True(*spec.SecurityContext.RunAsNonRoot, template)
+		s.Equal(corev1.SeccompProfileTypeRuntimeDefault, spec.SecurityContext.SeccompProfile.Type, template)
 		s.Equal(int64(1000), *spec.SecurityContext.FSGroup, template)
 		s.True(*spec.Containers[0].SecurityContext.ReadOnlyRootFilesystem, template)
 		s.False(*spec.Containers[0].SecurityContext.AllowPrivilegeEscalation, template)
+		s.Equal([]corev1.Capability{"ALL"}, spec.Containers[0].SecurityContext.Capabilities.Drop, template)
 		s.Equal("cpu", spec.NodeSelector["pool"], template)
 		s.Equal("dedicated", spec.Tolerations[0].Key, template)
 		s.Equal("pool", spec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[0].MatchExpressions[0].Key, template)
@@ -577,7 +644,7 @@ func (s *inferenceTemplateTest) TestRefusesAnLlmWithNoModels() {
 
 func (s *inferenceTemplateTest) TestInTheReleaseNamespace() {
 	options := &helm.Options{SetValues: withLlm(nil)}
-	for _, template := range []string{"templates/secret.yaml", "templates/deployment.yaml", "templates/service.yaml", "templates/deployment-labeler.yaml", "templates/service-labeler.yaml", "templates/networkpolicy-labeler.yaml"} {
+	for _, template := range []string{"templates/secret.yaml", "templates/deployment.yaml", "templates/service.yaml", "templates/networkpolicy.yaml", "templates/deployment-labeler.yaml", "templates/service-labeler.yaml", "templates/networkpolicy-labeler.yaml"} {
 		output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{template}, "--namespace", s.namespace)
 		var object corev1.ConfigMap
 		helm.UnmarshalK8SYaml(s.T(), output, &object)

@@ -149,14 +149,19 @@ Install this chart in the same namespace as FiftyOne Enterprise.
   doesn't declare the model it needs.
   Put the API key in a Secret,
   and set its variable with `secretEnv`.
-- **Labeler access.**
-  The labeler checks the shared token
-  (`LABELER_AUTH_MODE: shared-token`),
-  then trusts the organization its callers name.
-  A NetworkPolicy also admits only pods in this namespace.
-  So every FiftyOne Enterprise pod that calls the labeler
-  must run in this namespace,
+- **Service and labeler access.**
+  The inference service and the labeler check the shared token,
+  then trust the organization their callers name.
+  A NetworkPolicy for each also admits only `networkPolicy.from`,
+  which by default is every pod in this namespace.
+  FiftyOne Enterprise sends work to both,
+  so every pod that calls them must be admitted,
   including delegated operator jobs.
+  For FiftyOne Enterprise in another namespace,
+  add a peer with a `namespaceSelector` for it
+  to `networkPolicy.from`.
+  Set `networkPolicy.enabled: false`
+  to turn off both policies.
 - **Model server token.**
   When the fiftyone-model-server release sets a `token`,
   set `modelServer.tokenSecret` to the same Secret (key `token`).
@@ -404,33 +409,39 @@ Kubernetes: `>=1.31-0`
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` | Affinity of both pods. |
-| backends | list | `[]` | Your own backends, added to the shipped model server backend in `BACKENDS`. A backend of `kind: openai` is an LLM endpoint (any OpenAI compatible API), and turns on the agentic labeler. On an OpenAI backend with `openaiHosted` and `files`, the labeler uses its model `gpt-6-sol-responses` (`wireFormat: openai-responses`). Otherwise it uses the first model of the first `kind: openai` backend, which needs `wireFormat: openai-chat` and `limits.maxImagesPerRequest`. Either needs `generation` in its tasks. A backend names its token's variable in `auth.tokenEnv`, set from a Secret with `secretEnv`. See the README for LLM examples. |
-| env | object | `{}` | Extra environment variables of the inference service, by name. |
+| backends | list | `[]` | Your own backends. The chart adds them to the model server backend in `BACKENDS`. A backend of `kind: openai` is an LLM endpoint (any OpenAI compatible API), and turns on the agentic labeler. On an OpenAI backend with `openaiHosted` and `files`, the labeler uses its model `gpt-6-sol-responses` (`wireFormat: openai-responses`). Otherwise it uses the first model of the first `kind: openai` backend, which needs `wireFormat: openai-chat` and `limits.maxImagesPerRequest`. Either model needs `generation` in its tasks. A backend names the variable that contains its token in `auth.tokenEnv`. Set that variable from a Secret with `secretEnv`. See the README for LLM examples. |
+| env | object | `{}` | Extra environment variables of the inference service, by name. The chart refuses the variables it sets itself, such as `PORT`, `AUTH_MODE` and `BACKENDS`. |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy of the inference service and the labeler. |
 | image.repository | string | `"voxel51/inference"` | Inference service image repository. |
 | image.tag | string | `""` | Inference service image tag. Defaults to the chart `appVersion`. |
 | imagePullSecrets | list | `[]` | Image pull secrets for a private registry. |
-| labeler.env | object | `{"LABELER_MAX_IN_FLIGHT_TESTS":"1"}` | Labeler environment variables, by name. They win over the ones the chart sets. The labeler fetches media only from public addresses on port 443 by default. For media in a private object store, set `LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`, `LABELER_FETCH_ALLOWED_PORTS` and, for plain http, `LABELER_FETCH_ALLOW_HTTP: "true"`. Lists are JSON strings, such as `'["minio.internal"]'`, not YAML lists. |
+| labeler.env | object | `{"LABELER_MAX_IN_FLIGHT_TESTS":"1"}` | Labeler environment variables, by name. They override the ones the chart sets, except `FIFTYONE_INFERENCE_TOKEN` and `LABELER_AUTH_MODE`, which it refuses. The labeler fetches media only from public addresses on port 443 by default. For media in a private object store, set `LABELER_FETCH_ALLOWED_HOSTS`, `LABELER_FETCH_ALLOWED_NETWORKS`, `LABELER_FETCH_ALLOWED_PORTS` and, for plain http, `LABELER_FETCH_ALLOW_HTTP: "true"`. Lists are JSON strings, such as `'["minio.internal"]'`, not YAML lists. |
 | labeler.image.repository | string | `"voxel51/agentic-labeler-cpu"` | Labeler image repository. |
 | labeler.image.tag | string | `""` | Labeler image tag. Defaults to the chart `appVersion`. |
 | labeler.resources | object | `{"limits":{},"requests":{}}` | Labeler container resources. |
-| licenseSecrets | list | `["fiftyone-license"]` | Existing Secrets holding the FiftyOne Enterprise licenses, one per org, under the key `license`: the ones the fiftyone-teams-app chart mounts for CAS (its `fiftyoneLicenseSecrets`). Each call is admitted against the license of the org it names: unexpired, it admits every call, expired, none. A new org's license needs a restart. |
+| licenseSecrets | list | `["fiftyone-license"]` | Existing Secrets that contain the FiftyOne Enterprise licenses, one per org, under the key `license`. Use the ones the fiftyone-teams-app chart mounts for CAS, its `fiftyoneLicenseSecrets`. The service admits a call only while the license of the org it names hasn't expired. Restart the service after you add an org's license. |
 | maxBodyBytes | int | `67108864` | Largest request body in bytes. Images are sent inline, so this is large. |
-| modelServer.dns | bool | `false` | Find the model servers by DNS instead of `replicas`, `urls` or `endpointsSecret`: each ready pod of the release `name`'s headless Service `<name>-headless` is a box, so pods its autoscaler adds and removes join and leave the pool with no change here. Needs an inference image with ENDPOINTS_DNS. |
-| modelServer.enabled | bool | `true` | Declare the model server backend: the service reads its models from the model servers, so a model server upgrade brings the new ones. Off leaves only `backends`. |
-| modelServer.endpointsSecret | string | `""` | Existing Secret holding the model servers in an endpoint file, under the key `endpoints.json`, used instead of `name`, `replicas` and `urls` when set: for model servers behind a gateway. The service re-reads it, so a box list change needs no restart. Each entry names the backend `model-server`: `{"endpoints": [{"id": "box-0", "backend": "model-server", "url": "http://..."}]}`. |
-| modelServer.name | string | `"model-server"` | Name of the fiftyone-model-server release in this namespace: its release name, or its `nameOverride`. |
-| modelServer.replicas | int | `1` | Its `replicas`. The model servers are then `http://<name>-<i>:8080` for i from 0, one per pod. |
-| modelServer.tokenSecret | string | `""` | Existing Secret holding the model servers' bearer token under the key `token`: the fiftyone-model-server chart's `token` (its Secret `<name>-token` from `token.value`, or your own). Empty: the model servers check no token. |
-| modelServer.urls | list | `[]` | The model servers, one URL per box, used instead of `name` and `replicas` when set: for model servers in another namespace or cluster. |
+| modelServer.dns | bool | `false` | Find the model servers by DNS instead of `replicas`, `urls` or `endpointsSecret`. Each ready pod behind the headless Service `<name>-headless` is a box. So when the model server's autoscaler adds or removes pods, they join or leave the pool with no change here. Needs an inference image that supports ENDPOINTS_DNS. |
+| modelServer.enabled | bool | `true` | Declare the model server backend. The service reads its models from the model servers, so a model server upgrade brings its new models. When off, the service uses only `backends`. |
+| modelServer.endpointsSecret | string | `""` | Existing Secret that contains an endpoint file of model servers under the key `endpoints.json`. When set, the service uses it instead of `name`, `replicas` and `urls`. Use it for model servers behind a gateway. The service rereads the file, so you can change the list of boxes without a restart. Each entry names the backend `model-server`: `{"endpoints": [{"id": "box-0", "backend": "model-server", "url": "http://..."}]}`. |
+| modelServer.name | string | `"model-server"` | Name of the fiftyone-model-server release in this namespace, or its `nameOverride` if it sets one. |
+| modelServer.replicas | int | `1` | The model server release's `replicas`. The service then reaches one box per pod at `http://<name>-<i>:8080`, where i starts at 0. |
+| modelServer.tokenSecret | string | `""` | Existing Secret that contains the model servers' bearer token under the key `token`. Use the fiftyone-model-server chart's token Secret: `<name>-token` when it sets `token.value`, or your own Secret. Leave it empty when the model servers check no token. |
+| modelServer.urls | list | `[]` | One URL per model server box. When set, the service uses these instead of `name` and `replicas`. Use it for model servers in another namespace or cluster. |
+| networkPolicy.enabled | bool | `true` | Admit only `networkPolicy.from` to the inference service and the labeler. Both trust the organization their callers name, so leave this on unless the cluster doesn't enforce NetworkPolicies. |
+| networkPolicy.from | list | `[{"podSelector":{}}]` | NetworkPolicy peers that can call the inference service and the labeler. By default, every pod in this namespace, which includes FiftyOne Enterprise and its delegated operator jobs when they run here. For FiftyOne Enterprise in another namespace, add a peer with a `namespaceSelector` for it. |
 | nodeSelector | object | `{}` | Node selector of both pods. |
-| podSecurityContext | object | `{}` | Pod security context of both pods, added to `runAsNonRoot: true`, `runAsUser: 1000` and `runAsGroup: 1000`. Those cannot be set to false or 0. |
+| podSecurityContext | object | `{"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod security context of both pods. [Reference][security-context]. UID/GID 1000 matches the images. The defaults satisfy the Pod Security Standard `restricted`. Your values merge into these. To drop a default, set it to `null`. |
 | resources | object | `{"limits":{},"requests":{}}` | Inference service container resources. |
 | secretEnv | object | `{}` | Environment variables of the inference service from existing Secrets, such as the LLM token a backend's `auth.tokenEnv` names. |
-| securityContext | object | `{}` | Container security context of both pods, added to `allowPrivilegeEscalation: false`. |
-| sharedToken.secretName | string | `""` | Existing Secret holding the shared token under the key `token`. Every caller sends this token: FiftyOne Enterprise and the labeler. |
-| sharedToken.value | string | `""` | The shared token, used to create the Secret `<release>-token` when `sharedToken.secretName` is empty. At least 32 characters, or the service refuses to start. Generate one with `openssl rand -hex 32`. |
+| securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}` | Container security context of both pods. [Reference][container-security-context]. The defaults satisfy the Pod Security Standard `restricted`. Your values merge into these. To drop a default, set it to `null`. |
+| sharedToken.secretName | string | `""` | Existing Secret that contains the shared token under the key `token`. Every caller sends this token, including FiftyOne Enterprise and the labeler. |
+| sharedToken.value | string | `""` | The shared token. When `sharedToken.secretName` is empty, the chart creates the Secret `<release>-token` from it. Use at least 32 characters, or the service won't start. Generate one with `openssl rand -hex 32`. |
 | storeMode | string | `"memory"` | Where the catalog and per organization model settings live. `memory` loses the settings at restart. `mongo` needs `MONGO_URI` in `secretEnv`. |
 | tolerations | list | `[]` | Tolerations of both pods, for tainted nodes for example. |
 
 <!-- markdownlint-enable MD060 -->
+
+<!-- Reference Links -->
+[container-security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
+[security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/

@@ -1,7 +1,10 @@
 ---
-{{- if include "inference.labeler.enabled" . }}
+{{- if and (include "inference.labeler.enabled" .) .Values.networkPolicy.enabled }}
+{{- if not .Values.networkPolicy.from }}
+{{- fail "networkPolicy.from is required: who may call the inference service and the labeler" }}
+{{- end }}
 # The labeler checks the shared token, then trusts the organization its
-# callers name. Only pods in this namespace may call it as well
+# callers name. Only networkPolicy.from may call it as well
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -18,7 +21,7 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector: {}
+        {{- toYaml .Values.networkPolicy.from | nindent 8 }}
       ports:
         - port: 8080
 {{- end }}

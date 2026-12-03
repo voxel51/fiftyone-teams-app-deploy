@@ -146,14 +146,19 @@ Install this chart in the same namespace as FiftyOne Enterprise.
   doesn't declare the model it needs.
   Put the API key in a Secret,
   and set its variable with `secretEnv`.
-- **Labeler access.**
-  The labeler checks the shared token
-  (`LABELER_AUTH_MODE: shared-token`),
-  then trusts the organization its callers name.
-  A NetworkPolicy also admits only pods in this namespace.
-  So every FiftyOne Enterprise pod that calls the labeler
-  must run in this namespace,
+- **Service and labeler access.**
+  The inference service and the labeler check the shared token,
+  then trust the organization their callers name.
+  A NetworkPolicy for each also admits only `networkPolicy.from`,
+  which by default is every pod in this namespace.
+  FiftyOne Enterprise sends work to both,
+  so every pod that calls them must be admitted,
   including delegated operator jobs.
+  For FiftyOne Enterprise in another namespace,
+  add a peer with a `namespaceSelector` for it
+  to `networkPolicy.from`.
+  Set `networkPolicy.enabled: false`
+  to turn off both policies.
 - **Model server token.**
   When the fiftyone-model-server release sets a `token`,
   set `modelServer.tokenSecret` to the same Secret (key `token`).
@@ -399,3 +404,7 @@ stop any per-user labeler service that's still running.
 {{ template "chart.valuesTable" . }}
 
 <!-- markdownlint-enable MD060 -->
+
+<!-- Reference Links -->
+[container-security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
+[security-context]: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/

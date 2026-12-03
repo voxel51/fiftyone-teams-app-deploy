@@ -18,6 +18,7 @@ import (
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
@@ -97,14 +98,55 @@ func (s *modelServerTemplateTest) TestRefusesWhatCannotWork() {
 		},
 		{
 			"loadBalancerOpenToAll",
-			minimal(map[string]string{"service.type": "LoadBalancer"}),
+			minimal(map[string]string{"service.type": "LoadBalancer", "token.value": "test-model-server-token"}),
 			"service.loadBalancerSourceRanges is required",
+		},
+		{
+			"loadBalancerWithNoToken",
+			minimal(map[string]string{"service.type": "LoadBalancer", "service.loadBalancerSourceRanges[0]": "10.0.0.0/8"}),
+			"A LoadBalancer needs a token",
+		},
+		{
+			"graceEndsDuringPreStop",
+			minimal(map[string]string{"drain.terminationGracePeriodSeconds": "45"}),
+			"drain.terminationGracePeriodSeconds must be longer than drain.preStopSeconds",
+		},
+		{
+			"claimWithPersistenceOff",
+			minimal(map[string]string{"weights.persistence.existingClaim": "mine"}),
+			"weights.persistence.existingClaim needs weights.persistence.enabled",
+		},
+		{
+			"envSetsThePort",
+			minimal(map[string]string{"env.MODEL_SERVER_PORT": "9090"}),
+			"env.MODEL_SERVER_PORT: the chart sets this variable",
+		},
+		{
+			"envMovesTheWeights",
+			minimal(map[string]string{"env.HF_HOME": "/tmp/hf"}),
+			"env.HF_HOME: the chart sets this variable",
+		},
+		{
+			"envSetsAValue",
+			minimal(map[string]string{"env.MODEL_SERVER_PRELOAD": `["other"]`}),
+			"env.MODEL_SERVER_PRELOAD: the chart sets this variable",
 		},
 		{
 			"networkPolicyWithNoCaller",
 			minimal(map[string]string{"networkPolicy.from": "null"}),
 			"networkPolicy.from is required",
 		},
+	}
+
+	// Values the schema refuses, which Kubernetes would default or reject
+	for name, values := range map[string]map[string]string{
+		"noStartupAttempts": minimal(map[string]string{"startupProbe.failureThreshold": "0"}),
+		"noGpus":            minimal(map[string]string{"gpu.count": "0"}),
+		"noLoadedModels":    minimal(map[string]string{"maxLoadedModels": "0"}),
+		"noGracePeriod":     minimal(map[string]string{"drain.terminationGracePeriodSeconds": "0"}),
+	} {
+		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: values}, s.chartPath, s.releaseName, []string{})
+		s.ErrorContains(err, "minimum", name)
 	}
 
 	for _, testCase := range testCases {
@@ -237,7 +279,7 @@ func (s *modelServerTemplateTest) TestPodSettings() {
 		"serviceAccountName":                     "model-server",
 		"imagePullSecrets[0].name":               "registry",
 		"podAnnotations.team":                    "inference",
-		"podSecurityContext.fsGroup":             "1000",
+		"podSecurityContext.fsGroup":             "2000",
 		"securityContext.readOnlyRootFilesystem": "false",
 		"affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key":      "gpu",
 		"affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator": "Exists",
@@ -249,16 +291,73 @@ func (s *modelServerTemplateTest) TestPodSettings() {
 	s.Equal("model-server", spec.ServiceAccountName)
 	s.Equal("registry", spec.ImagePullSecrets[0].Name)
 	s.Equal("inference", deployment.Spec.Template.Annotations["team"])
-	s.Equal(int64(1000), *spec.SecurityContext.FSGroup)
+	s.Equal(int64(2000), *spec.SecurityContext.FSGroup)
 	s.False(*spec.Containers[0].SecurityContext.ReadOnlyRootFilesystem)
+	// Added to the chart's own, which stay
+	s.True(*spec.SecurityContext.RunAsNonRoot)
+	s.False(*spec.Containers[0].SecurityContext.AllowPrivilegeEscalation)
 	s.Equal("gpu", spec.Affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[0].MatchExpressions[0].Key)
 	// gpu.count wins over a count set in resources
 	s.Equal(resource.MustParse("1"), spec.Containers[0].Resources.Limits["nvidia.com/gpu"])
 }
 
+// Not root by default, with no privilege escalation and no capabilities,
+// whatever user the image names. Your values merge into the defaults, and
+// null drops one, such as on a platform that assigns its own UID.
+func (s *modelServerTemplateTest) TestNotRootByDefault() {
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/statefulset.yaml"), &set)
+	pod := set.Spec.Template.Spec.SecurityContext
+	s.True(*pod.RunAsNonRoot)
+	s.Equal(int64(1000), *pod.RunAsUser)
+	s.Equal(int64(1000), *pod.RunAsGroup)
+	s.Equal(int64(1000), *pod.FSGroup)
+	s.Equal(corev1.SeccompProfileTypeRuntimeDefault, pod.SeccompProfile.Type)
+	container := set.Spec.Template.Spec.Containers[0].SecurityContext
+	s.False(*container.AllowPrivilegeEscalation)
+	s.Equal([]corev1.Capability{"ALL"}, container.Capabilities.Drop)
+
+	var own appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{
+		"podSecurityContext.runAsUser":           "null",
+		"podSecurityContext.runAsGroup":          "null",
+		"securityContext.readOnlyRootFilesystem": "true",
+	}), "templates/statefulset.yaml"), &own)
+	pod = own.Spec.Template.Spec.SecurityContext
+	s.Nil(pod.RunAsUser)
+	s.Nil(pod.RunAsGroup)
+	s.True(*pod.RunAsNonRoot)
+	s.Equal(int64(1000), *pod.FSGroup)
+	container = own.Spec.Template.Spec.Containers[0].SecurityContext
+	s.True(*container.ReadOnlyRootFilesystem)
+	s.False(*container.AllowPrivilegeEscalation)
+}
+
+// A node drain stops one box at a time, so the others keep serving
+func (s *modelServerTemplateTest) TestDisruptionBudget() {
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/statefulset.yaml"), &set)
+	var budget policyv1.PodDisruptionBudget
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/pdb.yaml"), &budget)
+	s.Equal("model-server", budget.Name)
+	s.Equal(1, budget.Spec.MaxUnavailable.IntValue())
+	s.Equal(set.Spec.Selector.MatchLabels, budget.Spec.Selector.MatchLabels)
+
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{"podDisruptionBudget.maxUnavailable": "25%"}), "templates/pdb.yaml"), &budget)
+	s.Equal("25%", budget.Spec.MaxUnavailable.String())
+
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"podDisruptionBudget.enabled": "false"})}, s.chartPath, s.releaseName, []string{"templates/pdb.yaml"})
+	s.ErrorContains(err, "could not find template")
+}
+
 func (s *modelServerTemplateTest) TestInTheReleaseNamespace() {
-	options := &helm.Options{SetValues: minimal(map[string]string{"weights.persistence.enabled": "true"})}
-	for _, template := range []string{"templates/configmap.yaml", "templates/statefulset.yaml", "templates/service.yaml", "templates/networkpolicy.yaml"} {
+	options := &helm.Options{SetValues: minimal(map[string]string{
+		"weights.persistence.enabled": "true",
+		"autoscaling.enabled":         "true",
+		"resources.requests.cpu":      "4",
+		"token.value":                 "test-model-server-token",
+	})}
+	for _, template := range []string{"templates/configmap.yaml", "templates/statefulset.yaml", "templates/service.yaml", "templates/networkpolicy.yaml", "templates/hpa.yaml", "templates/secret.yaml", "templates/pdb.yaml"} {
 		output := helm.RenderTemplate(s.T(), options, s.chartPath, s.releaseName, []string{template}, "--namespace", s.namespace)
 		var object corev1.ConfigMap
 		helm.UnmarshalK8SYaml(s.T(), output, &object)
@@ -323,6 +422,7 @@ func (s *modelServerTemplateTest) TestAutoscaling() {
 		"autoscaling.minReplicas": "2",
 		"autoscaling.maxReplicas": "5",
 		"replicas":                "1",
+		"resources.requests.cpu":  "4",
 	})
 	var set appsv1.StatefulSet
 	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/statefulset.yaml"), &set)
@@ -338,8 +438,13 @@ func (s *modelServerTemplateTest) TestAutoscaling() {
 	s.Equal(corev1.ResourceCPU, hpa.Spec.Metrics[0].Resource.Name)
 	s.Equal(int32(70), *hpa.Spec.Metrics[0].Resource.Target.AverageUtilization)
 
-	// Metrics of its own replace CPU
-	custom := &helm.Options{SetValues: values, SetJsonValues: map[string]string{
+	// The default CPU target needs a CPU request to measure against
+	noRequest := minimal(map[string]string{"autoscaling.enabled": "true"})
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: noRequest}, s.chartPath, s.releaseName, []string{})
+	s.ErrorContains(err, "autoscaling.targetCPUUtilizationPercentage needs a CPU request")
+
+	// Metrics of its own replace CPU, and need no CPU request
+	custom := &helm.Options{SetValues: noRequest, SetJsonValues: map[string]string{
 		"autoscaling.metrics": `[{"type":"Pods","pods":{"metric":{"name":"busy_runs"},"target":{"type":"AverageValue","averageValue":"2"}}}]`,
 	}}
 	var own autoscalingv2.HorizontalPodAutoscaler
@@ -348,13 +453,15 @@ func (s *modelServerTemplateTest) TestAutoscaling() {
 	s.Equal("busy_runs", own.Spec.Metrics[0].Pods.Metric.Name)
 
 	// Off, none is rendered
-	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(nil)}, s.chartPath, s.releaseName, []string{"templates/hpa.yaml"})
+	_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(nil)}, s.chartPath, s.releaseName, []string{"templates/hpa.yaml"})
 	s.ErrorContains(err, "could not find template")
 
 	// Not a load balancer per pod it may start
 	lb := minimal(map[string]string{
 		"autoscaling.enabled":                 "true",
+		"resources.requests.cpu":              "4",
 		"service.type":                        "LoadBalancer",
+		"token.value":                         "test-model-server-token",
 		"service.loadBalancerSourceRanges[0]": "10.0.0.0/8",
 	})
 	_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: lb}, s.chartPath, s.releaseName, []string{})
@@ -423,11 +530,51 @@ func (s *modelServerTemplateTest) TestOneServicePerPod() {
 	s.ErrorContains(err, "minimum")
 }
 
+// nameOverride names every object, including the ones the inference chart
+// finds by name: the per-pod Services, the headless Service and the token
+// Secret
+func (s *modelServerTemplateTest) TestNameOverrideNamesEveryObject() {
+	values := minimal(map[string]string{
+		"nameOverride":            "boxes",
+		"replicas":                "2",
+		"token.value":             "test-model-server-token",
+		"autoscaling.enabled":     "true",
+		"autoscaling.maxReplicas": "2",
+		"resources.requests.cpu":  "4",
+	})
+
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/statefulset.yaml"), &set)
+	s.Equal("boxes", set.Name)
+	s.Equal("boxes-headless", set.Spec.ServiceName)
+	container := set.Spec.Template.Spec.Containers[0]
+	s.Equal("boxes", container.EnvFrom[0].ConfigMapRef.Name)
+	s.Equal("boxes-token", container.Env[0].ValueFrom.SecretKeyRef.Name)
+
+	var names []string
+	for _, service := range s.services(values) {
+		names = append(names, service.Name)
+	}
+	s.Equal([]string{"boxes-headless", "boxes-0", "boxes-1"}, names)
+
+	var configMap corev1.ConfigMap
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/configmap.yaml"), &configMap)
+	s.Equal("boxes", configMap.Name)
+	var secret corev1.Secret
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/secret.yaml"), &secret)
+	s.Equal("boxes-token", secret.Name)
+	var hpa autoscalingv2.HorizontalPodAutoscaler
+	helm.UnmarshalK8SYaml(s.T(), s.render(values, "templates/hpa.yaml"), &hpa)
+	s.Equal("boxes", hpa.Name)
+	s.Equal("boxes", hpa.Spec.ScaleTargetRef.Name)
+}
+
 func (s *modelServerTemplateTest) TestReachableFromAnotherCluster() {
 	// A load balancer per pod
 	services := s.services(minimal(map[string]string{
 		"replicas":                            "2",
 		"service.type":                        "LoadBalancer",
+		"token.value":                         "test-model-server-token",
 		"service.loadBalancerSourceRanges[0]": "10.68.0.0/17",
 		"service.annotations.networking\\.gke\\.io/load-balancer-type": "Internal",
 	}))
@@ -448,6 +595,7 @@ func (s *modelServerTemplateTest) TestReachableFromAnotherCluster() {
 	var policy networkingv1.NetworkPolicy
 	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{
 		"service.type":                        "LoadBalancer",
+		"token.value":                         "test-model-server-token",
 		"service.loadBalancerSourceRanges[0]": "10.68.0.0/17",
 	}), "templates/networkpolicy.yaml"), &policy)
 	peers := policy.Spec.Ingress[0].From
@@ -459,6 +607,7 @@ func (s *modelServerTemplateTest) TestReachableFromAnotherCluster() {
 	only := &helm.Options{
 		SetValues: minimal(map[string]string{
 			"service.type":                        "LoadBalancer",
+			"token.value":                         "test-model-server-token",
 			"service.loadBalancerSourceRanges[0]": "10.68.0.0/17",
 		}),
 		SetJsonValues: map[string]string{"networkPolicy.from": "[]"},
@@ -495,8 +644,13 @@ func (s *modelServerTemplateTest) TestOnlyInferenceMayCall() {
 	s.Equal("inference", policy.Spec.Ingress[0].From[0].PodSelector.MatchLabels["app"])
 	s.Equal(int32(8080), policy.Spec.Ingress[0].Ports[0].Port.IntVal)
 
-	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{"templates/networkpolicy.yaml"})
+	// Off, with a token
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"networkPolicy.enabled": "false", "token.value": "test-model-server-token"})}, s.chartPath, s.releaseName, []string{"templates/networkpolicy.yaml"})
 	s.ErrorContains(err, "could not find template templates/networkpolicy.yaml in chart")
+
+	// Not without one, which would leave the box open to every pod
+	_, err = helm.RenderTemplateE(s.T(), &helm.Options{SetValues: minimal(map[string]string{"networkPolicy.enabled": "false"})}, s.chartPath, s.releaseName, []string{})
+	s.ErrorContains(err, "Turning off networkPolicy needs a token")
 }
 
 func (s *modelServerTemplateTest) TestRollsWhenTheSettingsChange() {
@@ -509,6 +663,17 @@ func (s *modelServerTemplateTest) TestRollsWhenTheSettingsChange() {
 	s.NotEqual(checksum(minimal(nil)), checksum(minimal(map[string]string{"preload[1]": "qwen3-vl-embedding-2b-torch"})))
 	s.NotEqual(checksum(minimal(nil)), checksum(minimal(map[string]string{"gpu.enabled": "true"})))
 	s.Equal(checksum(minimal(nil)), checksum(minimal(map[string]string{"gpu.count": "2"})))
+
+	// The ConfigMap's labels, which carry the chart version and the release,
+	// restart nothing
+	var other appsv1.StatefulSet
+	output := helm.RenderTemplate(s.T(), &helm.Options{SetValues: minimal(nil)}, s.chartPath, "other-release", []string{"templates/statefulset.yaml"})
+	helm.UnmarshalK8SYaml(s.T(), output, &other)
+	s.Equal(checksum(minimal(nil)), other.Spec.Template.Annotations["checksum/config"])
+
+	// Nor does a new chart version: the pods carry none
+	s.NotContains(other.Spec.Template.Labels, "helm.sh/chart")
+	s.Equal(other.Spec.Selector.MatchLabels, other.Spec.Template.Labels)
 }
 
 // An optional bearer token, from a Secret
@@ -538,6 +703,10 @@ func (s *modelServerTemplateTest) TestOptionalToken() {
 	s.Equal("model-server-token", token.ValueFrom.SecretKeyRef.Name)
 	s.Equal("token", token.ValueFrom.SecretKeyRef.Key)
 
+	// A token of digits, which --set reads as a number, stays the same text
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(map[string]string{"token.value": "123456"}), "templates/secret.yaml"), &secret)
+	s.Equal("123456", secret.StringData["token"])
+
 	// From your own Secret, which the chart does not create
 	token = tokenOf(map[string]string{"token.secretName": "mine", "token.value": "ignored-value"})
 	s.Equal("mine", token.ValueFrom.SecretKeyRef.Name)
@@ -551,6 +720,8 @@ func (s *modelServerTemplateTest) TestOptionalToken() {
 		return set.Spec.Template.Annotations["checksum/token"]
 	}
 	s.NotEqual(checksum(map[string]string{"token.value": "a"}), checksum(map[string]string{"token.value": "b"}))
+	// A value your own Secret overrides changes nothing, so restarts nothing
+	s.Empty(checksum(map[string]string{"token.secretName": "mine", "token.value": "ignored-value"}))
 
 	// The probes stay open: no credential on them
 	var set appsv1.StatefulSet
@@ -560,4 +731,22 @@ func (s *modelServerTemplateTest) TestOptionalToken() {
 	s.Empty(container.LivenessProbe.HTTPGet.HTTPHeaders)
 	s.Equal("/readyz", container.ReadinessProbe.HTTPGet.Path)
 	s.Empty(container.ReadinessProbe.HTTPGet.HTTPHeaders)
+}
+
+// A busy box gets time to answer, so it is not restarted or dropped from its
+// Service mid-run
+func (s *modelServerTemplateTest) TestProbesWaitForABusyBox() {
+	var set appsv1.StatefulSet
+	helm.UnmarshalK8SYaml(s.T(), s.render(minimal(nil), "templates/statefulset.yaml"), &set)
+	container := set.Spec.Template.Spec.Containers[0]
+
+	s.Equal(int32(10), container.StartupProbe.PeriodSeconds)
+	s.Equal(int32(5), container.StartupProbe.TimeoutSeconds)
+	s.Equal(int32(90), container.StartupProbe.FailureThreshold)
+	s.Equal(int32(30), container.LivenessProbe.PeriodSeconds)
+	s.Equal(int32(5), container.LivenessProbe.TimeoutSeconds)
+	s.Equal(int32(3), container.LivenessProbe.FailureThreshold)
+	s.Equal(int32(10), container.ReadinessProbe.PeriodSeconds)
+	s.Equal(int32(5), container.ReadinessProbe.TimeoutSeconds)
+	s.Equal(int32(3), container.ReadinessProbe.FailureThreshold)
 }

@@ -1,6 +1,11 @@
 {{- if and (eq .Values.service.type "LoadBalancer") (not .Values.service.loadBalancerSourceRanges) }}
 {{- fail "service.loadBalancerSourceRanges is required for a LoadBalancer: it decides who reaches the model server" }}
 {{- end }}
+{{- /* Every host in the source ranges could otherwise load any model and
+make the box fetch any URL */}}
+{{- if and (eq .Values.service.type "LoadBalancer") (not (include "model-server.tokenSecret" .)) }}
+{{- fail "A LoadBalancer needs a token. Set token.value or token.secretName, and give the same Secret to the inference chart" }}
+{{- end }}
 {{- $name := include "model-server.name" . }}
 # The StatefulSet's governing Service. Callers use the per-pod Services below
 apiVersion: v1
