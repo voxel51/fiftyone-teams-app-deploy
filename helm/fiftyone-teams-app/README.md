@@ -1252,6 +1252,54 @@ If pods show unhealthy states (e.g., `0/1`, `CrashLoopBackOff`, `Pending`):
 | telemetry.sidecar.image.tag | string | `""` | Image tag for `telemetry-sidecar`. Defaults to `Chart.AppVersion`. |
 | telemetry.sidecar.resources | object | `{"limits":{"cpu":"200m","memory":"512Mi"},"requests":{"cpu":"200m","memory":"512Mi"}}` | Resource requests/limits for each `telemetry-sidecar` container. |
 | telemetry.sidecar.stackSampling | bool | `true` | Set `false` if your cluster's admission policy won't permit the `SYS_PTRACE` capability that the delegated-operator sidecar uses for `py-spy` stack sampling; the rest of telemetry keeps working without it. |
+| voxel51ApiSettings.affinity | object | `{}` | Affinity and anti-affinity for `voxel51-api`. [Reference][affinity]. |
+| voxel51ApiSettings.deploymentAnnotations | object | `{}` | Annotations for the `voxel51-api` deployment. [Reference][annotations]. |
+| voxel51ApiSettings.enabled | bool | `false` | Controls whether the `voxel51-api` Deployment and Service are rendered, and whether the chart managed ingress routes `/api/v1` to it. Off by default. |
+| voxel51ApiSettings.env | object | `{"V51_LOG_LEVEL":"info","V51_QUOTAS_MODE":"off","V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS":"1","V51_STORAGE_REGISTERED_ROOTS":"1","V51_TASKS_MODE":"direct","V51_TENANCY_MODE":"static"}` | Non-sensitive environment variables for the `voxel51-api` containers. The database, its name, the auth secret, the encryption key and the CAS address are set by the chart from the values `teams-api` uses. |
+| voxel51ApiSettings.env.V51_LOG_LEVEL | string | `"info"` | Log level of `voxel51-api`: `debug`, `info`, `warn` or `error`. |
+| voxel51ApiSettings.env.V51_QUOTAS_MODE | string | `"off"` | Plan quotas. `off` outside FiftyOne Cloud. |
+| voxel51ApiSettings.env.V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS | string | `"1"` | Take the managed storage root, where the SDK and the CLI upload local media, from the organization's settings in the app. |
+| voxel51ApiSettings.env.V51_STORAGE_REGISTERED_ROOTS | string | `"1"` | Sign for storage with the cloud credentials saved in the app (Settings > Cloud storage credentials). Clients never receive them. |
+| voxel51ApiSettings.env.V51_TASKS_MODE | string | `"direct"` | How tasks are queued. `direct` writes delegated operations to the database, where the delegated operators of this deployment pick them up. |
+| voxel51ApiSettings.env.V51_TENANCY_MODE | string | `"static"` | Tenant routing. `static` serves the one organization of this deployment from its database. |
+| voxel51ApiSettings.image.pullPolicy | string | `"Always"` | Instruct when the kubelet should pull (download) the specified image. One of `IfNotPresent`, `Always` or `Never`. [Reference][image-pull-policy]. |
+| voxel51ApiSettings.image.repository | string | `"voxel51/voxel51-api"` | Container image for `voxel51-api`. |
+| voxel51ApiSettings.image.tag | string | `""` | Image tag for `voxel51-api`. Defaults to the chart version. |
+| voxel51ApiSettings.ingress.enabled | bool | `true` | Controls whether the chart managed ingress (when `ingress.enabled: true`) routes `voxel51ApiSettings.ingress.path` on the host `teamsAppSettings.dnsName` to `voxel51-api`. The rule is placed before the rules of `ingress.paths`. Set this to `false` when `ingress.paths` already has a rule for the path, or to route it elsewhere. When the ingress is managed outside the chart, add the same rule there. |
+| voxel51ApiSettings.ingress.path | string | `"/api/v1"` | Ingress path for `voxel51-api`. The SDK and the CLI expect `/api/v1` on the host of the app. |
+| voxel51ApiSettings.ingress.pathType | string | `"Prefix"` | Ingress path type for `voxel51-api`. |
+| voxel51ApiSettings.labels | object | `{}` | Additional labels for the `voxel51-api` related objects. [Reference][labels-and-selectors]. |
+| voxel51ApiSettings.liveness.failureThreshold | int | `3` | Number of times to retry the liveness probe for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.liveness.periodSeconds | int | `10` | How often (in seconds) to perform the liveness probe for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.liveness.timeoutSeconds | int | `5` | Number of seconds after which the liveness probe times out for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.metrics.containerPort | int | `9090` | Container port of the Prometheus metrics of `voxel51-api`. It is not part of the Service: metrics are never served on the public port. |
+| voxel51ApiSettings.nodeSelector | object | `{}` | nodeSelector for `voxel51-api`. [Reference][node-selector]. |
+| voxel51ApiSettings.podAnnotations | object | `{}` | Annotations for pods for `voxel51-api`. [Reference][annotations]. |
+| voxel51ApiSettings.podDisruptionBudget | object | `{"enabled":false,"minAvailable":null}` | Pod Disruption Budget for pods for `voxel51-api`. [Reference][pod-disruption-budget]. |
+| voxel51ApiSettings.podDisruptionBudget.enabled | bool | `false` | Whether a pod disruption budget is enabled for `voxel51-api`. |
+| voxel51ApiSettings.podDisruptionBudget.minAvailable | string | `nil` | Sets the minimum available or maximum unavailable replicas for the deployment object. Either integers or percentages supported. `maxUnavailable` is also supported, however, only one setting can be used at a time. If both are set, `minAvailable` will be preferred. |
+| voxel51ApiSettings.podSecurityContext | object | `{"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security attributes and common container settings for `voxel51-api`. [Reference][security-context]. |
+| voxel51ApiSettings.readiness.failureThreshold | int | `3` | Number of times to retry the readiness probe for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.readiness.periodSeconds | int | `10` | How often (in seconds) to perform the readiness probe for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.readiness.timeoutSeconds | int | `5` | Number of seconds after which the readiness probe times out for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.replicaCount | int | `2` | Number of pods in the `voxel51-api` deployment's ReplicaSet. [Reference][deployment]. |
+| voxel51ApiSettings.resources | object | `{"limits":{"memory":"1Gi"},"requests":{"cpu":"250m","memory":"256Mi"}}` | Container resource requests and limits for `voxel51-api`. [Reference][resources]. |
+| voxel51ApiSettings.secretEnv | object | `{}` | Secret variables to be passed to the `voxel51-api` containers. |
+| voxel51ApiSettings.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | Container security configuration for `voxel51-api`. [Reference][container-security-context]. |
+| voxel51ApiSettings.service.annotations | object | `{}` | Service annotations for `voxel51-api`. [Reference][annotations]. |
+| voxel51ApiSettings.service.containerPort | int | `8080` | Service container port for `voxel51-api`. |
+| voxel51ApiSettings.service.name | string | `"voxel51-api"` | Service name. |
+| voxel51ApiSettings.service.nodePort | int | `nil` | Service nodePort set only when `voxel51ApiSettings.service.type: NodePort` for `voxel51-api`. |
+| voxel51ApiSettings.service.port | int | `80` | Service port. |
+| voxel51ApiSettings.service.type | string | `"ClusterIP"` | Service type for `voxel51-api`. [Reference][service-type]. |
+| voxel51ApiSettings.startup.failureThreshold | int | `30` | Number of times to retry the startup probe for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.startup.periodSeconds | int | `2` | How often (in seconds) to perform the startup probe for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.startup.timeoutSeconds | int | `5` | Number of seconds after which the startup probe times out for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.tolerations | list | `[]` | Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations]. |
+| voxel51ApiSettings.topologySpreadConstraints | list | `[]` | Control how Pods are spread across your distributed footprint. Label selectors will be defaulted to those of the `voxel51-api` deployment. [Reference][topology-spread-constraints]. |
+| voxel51ApiSettings.updateStrategy | object | `{"type":"RollingUpdate"}` | The strategy used to replace old pods with new ones for `voxel51-api`. [Reference][upgrade-strategies]. |
+| voxel51ApiSettings.volumeMounts | list | `[]` | Volume mounts for `voxel51-api`. [Reference][volumes]. |
+| voxel51ApiSettings.volumes | list | `[]` | Volumes for `voxel51-api`. [Reference][volumes]. |
 
 <!-- markdownlint-enable MD060 -->
 

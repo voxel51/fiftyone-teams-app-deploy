@@ -1,0 +1,29 @@
+{{- if .Values.voxel51ApiSettings.enabled }}
+{{- $s := .Values.voxel51ApiSettings }}
+apiVersion: v1
+kind: Service
+metadata:
+  {{- with $s.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  name: {{ include "voxel51-api.name" . }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "voxel51-api.labels" . | nindent 4 }}
+    {{- with $s.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  type: {{ $s.service.type }}
+  ports:
+    - port: {{ $s.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+      {{- if and (eq $s.service.type "NodePort") ($s.service.nodePort) }}
+      nodePort: {{ $s.service.nodePort }}
+      {{- end }}
+  selector:
+    {{- include "voxel51-api.selectorLabels" . | nindent 4 }}
+{{- end }}
