@@ -68,6 +68,10 @@ regarding FiftyOne Enterprise.
   - [Secrets And Sensitive Data](#secrets-and-sensitive-data)
   - [Telemetry](#telemetry)
   - [Activity Analytics](#activity-analytics)
+  - [Inference Service](#inference-service)
+    - [Add an LLM and the agentic labeler](#add-an-llm-and-the-agentic-labeler)
+    - [Things to know](#things-to-know)
+  - [Model Server](#model-server)
   - [Snapshot Archival](#snapshot-archival)
   - [Static Banner Configuration](#static-banner-configuration)
   - [Storage Credentials and `FIFTYONE_ENCRYPTION_KEY`](#storage-credentials-and-fiftyone_encryption_key)
@@ -227,6 +231,7 @@ Voxel51 publishes the following private FiftyOne Enterprise images to Docker
 Hub:
 
 - `voxel51/agentic-labeler` ← Agentic Labeler service (VLM inference)
+- `voxel51/agentic-labeler-cpu` ← Agentic Labeler through the inference service
 - `voxel51/fiftyone-app`
 - `voxel51/fiftyone-app-gpt`
 - `voxel51/fiftyone-app-torch` ← for text similarity / PyTorch support
@@ -234,6 +239,7 @@ Hub:
 - `voxel51/fiftyone-teams-app`
 - `voxel51/fiftyone-teams-cas`
 - `voxel51/fiftyone-teams-cv-full` ← full CV/ML environment
+- `voxel51/inference` ← inference service
 - `voxel51/telemetry-sidecar` ← supports logs and metrics throughout the deployment
 
 > :closed_lock_with_key: For access, contact your Voxel51 support team to obtain
@@ -647,6 +653,372 @@ Please refer to the
 [Activity Analytics configuration documentation](./docs/configuring-activity-analytics.md)
 for full details, including how to turn it off.
 
+### Inference Service
+
+The FiftyOne inference service runs the App's model features
+on a model server
+instead of in the FiftyOne Enterprise containers.
+These features include embeddings, similarity and segmentation.
+With an LLM,
+it also runs the shared agentic labeling service.
+
+The service ships in the `compose.inference.yaml` overlay.
+It calls the model server at `MODEL_SERVER_URL`,
+so run a model server first,
+on this worker or another.
+See the [Model Server](#model-server) section.
+
+The service asks the model server which models it serves:
+
+- By default, every model in the model server's image.
+- When you set `MODEL_SERVER_ALLOWED_MODELS`,
+  only the models in that list.
+
+`MODEL_SERVER_PRELOAD` picks which models load at start.
+The others load on their first request.
+On CPU, that first load can take longer than the App waits,
+so the first call fails and the next one works.
+Preload the models your users call,
+such as SAM2 if they click to segment.
+A new model server release brings its new models with it.
+
+The inference service doesn't wait for the model server to start.
+It lists the model server's models
+within about a minute of the model server being ready.
+Until then, the App lists no model server models.
+`docker compose ps model-server` shows `healthy`
+once its preloaded models have loaded.
+
+To add the inference service:
+
+1. Set these in `.env`:
+
+    ```shell
+    # Every caller sends it. At least 32 characters.
+    INFERENCE_SHARED_TOKEN=<the output of: openssl rand -hex 32>
+    # The model server, when not compose.model-server.yaml on this worker
+    MODEL_SERVER_URL=http://<model server address>:<MODEL_SERVER_BIND_PORT>
+    # The model server's token, when it requires one
+    MODEL_SERVER_TOKEN=<the model server's MODEL_SERVER_TOKEN>
+    ```
+
+   The service reads the licenses from `LOCAL_LICENSE_FILE_DIR`,
+   as `teams-cas` does,
+   one per CAS org.
+   List each license file in `LICENSE_KEY_FILE_PATHS`,
+   separated by commas.
+
+   FiftyOne Enterprise names the caller's CAS org on each call,
+   and the service checks the call against that org's license:
+   - A call that names no org gets a 401.
+   - A call whose org has no license here gets a 403.
+   - An unexpired license admits every call of its org.
+     An expired license admits none.
+   - A license for a new org needs a restart.
+
+1. Point FiftyOne Enterprise at the service in `compose.override.yaml`.
+   Name only the services in your `-f` set,
+   and each `teams-do-N` slot you run.
+   If you name a service here that no other file defines,
+   Compose creates it, and it won't be complete:
+
+    ```yaml
+    x-inference-env: &inference-env
+      FIFTYONE_INFERENCE_URL: http://inference:8080
+      FIFTYONE_INFERENCE_TOKEN: ${INFERENCE_SHARED_TOKEN}
+      # With the labeler only: it checks the shared token
+      LABELER_SERVICE_URL: http://inference-labeler:8080
+      LABELER_SERVICE_AUTH: static-token
+      # Run test in the App goes to this labeler
+      LABELER_TEST_TRANSPORT: operator
+      # Run goes to the labeler's runs worker, inference-labeler-runs
+      LABELER_RUN_MODE: job
+      LABELER_DELEGATION_TARGET: agentic-labeler
+
+    services:
+      fiftyone-app:
+        environment: *inference-env
+      teams-plugins:
+        environment: *inference-env
+      teams-do:
+        environment: *inference-env
+    ```
+
+   FiftyOne Enterprise sends the caller's CAS org (`user.organization.id`)
+   as the tenant of each call.
+   Never set `FIFTYONE_TENANT_ID`.
+   It overrides that org
+   and makes FiftyOne Enterprise act as a SaaS tenant.
+
+   `FIFTYONE_INFERENCE_TENANT_ID` is only the fallback for calls with no user,
+   such as built-in services:
+   - **Several orgs:** leave it unset.
+   - **One org:** add it to `inference-env`,
+     set to that org's ID.
+     This is the `organizationId` of its license,
+     the same as `user.organization.id`.
+     Never use a made-up name.
+
+1. Add the overlay to your usual `-f` set.
+   This example runs the model server on this worker:
+
+    ```shell
+    docker compose \
+      -f compose.yaml \
+      -f compose.dedicated-plugins.yaml \
+      -f compose.delegated-operators.yaml \
+      -f compose.model-server.yaml \
+      -f compose.inference.yaml \
+      -f compose.override.yaml \
+      up -d
+    ```
+
+#### Add an LLM and the agentic labeler
+
+To add an LLM:
+
+1. Declare it in `BACKENDS` in `compose.override.yaml`,
+   with its API key.
+   An override replaces the whole variable,
+   so first copy the model server backend from `compose.inference.yaml`.
+1. Run the agentic labeler with the `labeler` profile.
+   Set `COMPOSE_PROFILES=labeler` in `.env`,
+   or `do-2,labeler` with delegated operator slots.
+
+The profile runs two containers, both on CPU:
+
+- `inference-labeler`, for Run test
+- `inference-labeler-runs`,
+  the delegated operator worker `agentic-labeler` that runs each Run
+
+Both containers call the LLM through the inference service.
+Each run names the org and user who started it.
+
+Don't also use `compose.agenticlabeler.yaml`,
+because its GPU worker has the same name.
+Don't start the `agentic-labeler` service
+in `Settings -> Services`,
+because it would run on this worker.
+
+By default, the labeler calls `gpt-6-sol-responses` on the Responses API
+and sends its examples as uploaded files.
+This needs OpenAI's own API:
+
+```yaml
+services:
+  inference:
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      BACKENDS: |
+        # Copy the model-server backend of compose.inference.yaml here
+        - kind: openai
+          id: openai
+          baseUrl: https://api.openai.com/v1
+          auth: { mode: bearer-token, tokenEnv: OPENAI_API_KEY }
+          openaiHosted: true
+          files: true
+          models:
+            - name: gpt-6-sol-responses
+              backendModelId: gpt-6-sol
+              contextWindow: 1050000
+              tasks: [generation]
+              wireFormat: openai-responses
+              allowedTemplateKwargs: []
+              limits: { maxImagesPerRequest: 1500 }
+```
+
+The labeler calls any other OpenAI-compatible API,
+such as vLLM or Azure OpenAI,
+on Chat Completions with images inline.
+Declare the API's vision model with
+`tasks: [generation]`,
+`wireFormat: openai-chat`
+and `limits.maxImagesPerRequest`.
+Then set the labeler's config by hand to match.
+The Helm chart does this for you,
+but Docker Compose doesn't:
+
+```yaml
+services:
+  inference:
+    environment:
+      VLLM_API_KEY: ${VLLM_API_KEY}
+      BACKENDS: |
+        # Copy the model-server backend of compose.inference.yaml here
+        - kind: openai
+          id: vllm
+          baseUrl: http://vllm.internal:8000/v1
+          auth: { mode: bearer-token, tokenEnv: VLLM_API_KEY }
+          models:
+            - name: qwen3-vl
+              backendModelId: Qwen/Qwen3-VL-32B-Instruct
+              tasks: [generation]
+              wireFormat: openai-chat
+              limits: { maxImagesPerRequest: 64 }
+  inference-labeler:
+    environment:
+      LABELER_CONFIG_FILE: /app/configs/remote-vllm-openai.json
+      LABELER_ENGINE_CONFIG: >-
+        {"base_url_env": "LABELER_INFERENCE_BASE_URL", "api_key_env": null,
+        "model": "qwen3-vl", "max_pixels": 1048576, "structured_output": "auto",
+        "max_images": 64}
+  inference-labeler-runs:
+    environment:
+      LABELER_CONFIG_FILE: /app/configs/remote-vllm-openai.json
+      LABELER_ENGINE_CONFIG: >-
+        {"base_url_env": "LABELER_INFERENCE_BASE_URL", "api_key_env": null,
+        "model": "qwen3-vl", "max_pixels": 1048576, "structured_output": "auto",
+        "max_images": 64, "default_headers_env": {"x-voxel-tenant-id":
+        "FIFTYONE_INFERENCE_TENANT_ID", "x-voxel-principal-id":
+        "FIFTYONE_INFERENCE_PRINCIPAL_ID"}}
+```
+
+In `LABELER_ENGINE_CONFIG`:
+
+- `default_headers_env` makes the runs worker name the org of each run.
+  The inference service requires this.
+- `model` is the model's `name`.
+- `api_key_env: null` makes the labeler send `INFERENCE_SHARED_TOKEN`
+  to the inference service.
+- `max_pixels` limits the size of each image.
+  The labeler requires it.
+- `structured_output: auto` constrains classification
+  with a JSON schema (`response_format`),
+  so the host must support that.
+- `max_images` is the model's `limits.maxImagesPerRequest`,
+  and it's the labeler's only limit.
+  Because the labeler sends images inline,
+  this limit bounds how many examples a test can carry.
+  It also keeps each request under the inference service's `MAX_BODY_BYTES`.
+
+Don't set `LABELER_MODEL_LIMITS`.
+The labeler estimates image tokens for Gemma,
+so a context window sizes the examples wrong for other models.
+We wrote the labeler's prompts and parsing for Gemma,
+so check the labels it produces on your model.
+
+#### Things to know
+
+- **Token rotation.**
+  The service reads the token only at start,
+  and it accepts only one token.
+  To rotate it,
+  change `INFERENCE_SHARED_TOKEN` and recreate the stack.
+  Every caller switches at once,
+  and the service refuses the old token.
+- **Token scope.**
+  The token only proves that a caller is part of the deployment.
+  Anyone who has it can call as any organization.
+  The labeler checks the same token,
+  then trusts the organization its callers name.
+  The labeler publishes no port,
+  so only containers in this Compose project reach it.
+  The model server checks no token
+  unless you set `MODEL_SERVER_TOKEN`.
+  See the [Model Server](#model-server) section.
+- **Labeler media.**
+  The labeler fetches media itself.
+  By default, it fetches only from public addresses,
+  over https on port 443.
+  For media in a private object store,
+  set these on `inference-labeler`:
+  - `LABELER_FETCH_ALLOWED_HOSTS`: the store's host names
+  - `LABELER_FETCH_ALLOWED_NETWORKS`: the store's private address ranges
+  - `LABELER_FETCH_ALLOWED_PORTS`: the store's port, when not 443
+  - `LABELER_FETCH_ALLOW_HTTP`: `"true"` for plain http
+
+  Write lists as JSON strings, not YAML lists.
+  For example, for a MinIO at `http://minio:9000`:
+
+  ```yaml
+  services:
+    inference-labeler:
+      environment:
+        LABELER_FETCH_ALLOWED_HOSTS: '["minio"]'
+        LABELER_FETCH_ALLOWED_NETWORKS: '["172.16.0.0/12"]'
+        LABELER_FETCH_ALLOWED_PORTS: '[9000]'
+        LABELER_FETCH_ALLOW_HTTP: "true"
+  ```
+
+- **Labeler memory.**
+  Each job running at once needs about 4 GB of memory in the labeler.
+- **GPU.**
+  For a GPU model server,
+  see the [Model Server](#model-server) section.
+
+### Model Server
+
+The FiftyOne model server runs the models
+that the inference service sends embeddings, predictions and segmentation to.
+It ships in `compose.model-server.yaml`,
+runs on CPU,
+and works on any host.
+Ask your Voxel51 support team for its image,
+and set it in `.env`:
+
+```shell
+MODEL_SERVER_IMAGE=<repository>:<tag>
+```
+
+On the worker that runs FiftyOne Enterprise,
+add it to your usual `-f` set:
+
+```shell
+docker compose \
+  -f compose.yaml \
+  -f compose.dedicated-plugins.yaml \
+  -f compose.delegated-operators.yaml \
+  -f compose.model-server.yaml \
+  -f compose.override.yaml \
+  up -d
+```
+
+To run it on another worker:
+
+1. Copy `compose.model-server.yaml` to that worker.
+   For a GPU, also copy `compose.model-server.gpu.yaml`.
+1. Create a `.env` there that sets:
+   - `MODEL_SERVER_IMAGE`
+   - `MODEL_SERVER_BIND_ADDRESS`, the worker's own address
+1. Start the model server alone:
+
+   ```shell
+   docker compose -f compose.model-server.yaml up -d
+   ```
+
+For NVIDIA GPUs,
+add `compose.model-server.gpu.yaml` after `compose.model-server.yaml`.
+Set `NVIDIA_GPU_COUNT` in `.env`
+(default `1`).
+The GPU file needs a Linux host with:
+
+- the NVIDIA driver
+- nvidia-container-toolkit
+- the `nvidia` runtime configured in dockerd
+
+SAM2 and video models are too slow on CPU.
+
+To require a bearer token, set `MODEL_SERVER_TOKEN`.
+Every call then needs `Authorization: Bearer <token>`,
+except `/healthz` and `/readyz`.
+This includes `/metrics`,
+so anything that scrapes it must send the token.
+Give the inference service the same `MODEL_SERVER_TOKEN`.
+
+> [!WARNING]
+> Without `MODEL_SERVER_TOKEN`, the model server checks no token.
+> By default, it binds its port to `127.0.0.1`,
+> so only its own host reaches it.
+> When you bind it to another address,
+> firewall `MODEL_SERVER_BIND_PORT`
+> so only the FiftyOne Enterprise host can reach it.
+> Docker's published ports bypass ufw and firewalld,
+> so use the `DOCKER-USER` iptables chain or a cloud security group.
+> If anything besides the inference service can reach it,
+> also set `MODEL_SERVER_ALLOWED_MODELS`,
+> `MODEL_SERVER_ALLOWED_MODEL_KWARGS`
+> and `MODEL_SERVER_ALLOWED_MEDIA_PREFIXES`.
+
 ### Snapshot Archival
 
 Since version v1.5, FiftyOne Enterprise supports
@@ -851,6 +1223,10 @@ If containers show unhealthy states (e.g., `Restarting`, `Exited`):
 | `FIFTYONE_LOGGING_FORMAT`                    | The format to use for log messages; `json` or `text`. The default is `text`.                                                                                                                                                                                                   | No                        |
 | `FIFTYONE_MCP_RESOURCE_URL`                  | The URL agent-scoped MCP/CLI tokens are bound to; must equal `CAS_OAUTH_RESOURCE` exactly; defaults to `${BASE_URL}/api/proxy/fiftyone-teams`                                                                                                                                  | No                        |
 | `FIFTYONE_PLUGINS_DIR`                       | Persistent directory inside the containers for plugins to be mounted to. `teams-api` must have write access to this directory, all plugin nodes must have read access to this directory.                                                                                       | No                        |
+| `FIFTYONE_SAM2_FEATURE_CACHE_SIZE`           | Frames of SAM2 image features the model server keeps per video; the default is `16`, sized for a 48 GB GPU                                                                                                                                                                     | No                        |
+| `FIFTYONE_SAM2_LAZY_FRAMES`                  | `1`, the default, makes the model server decode SAM2 video frames as they are read rather than the whole clip; `0` turns it off                                                                                                                                                | No                        |
+| `FIFTYONE_SAM2_PROPAGATION_CONCURRENCY`      | SAM2 video propagations the model server runs at once; the default is `4`, sized for a 48 GB GPU                                                                                                                                                                               | No                        |
+| `FIFTYONE_SAM2_VIDEO_CACHE_SIZE`             | Videos the model server keeps ready for SAM2, least recently used evicted first; the default is `4`, sized for a 48 GB GPU                                                                                                                                                     | No                        |
 | `FIFTYONE_SIGNED_URL_EXPIRATION`             | Set the time-to-live for signed URLs generated by the application in hours. Set in the `fiftyone-app` service.                                                                                                                                                                 | 24                        |
 | `FIFTYONE_SNAPSHOTS_ARCHIVE_PATH`            | Full path to network-mounted file system or a cloud storage path to use for snapshot archive storage. The default `None` means archival is disabled.                                                                                                                           | No                        |
 | `FIFTYONE_SNAPSHOTS_MAX_IN_DB`               | The max total number of Snapshots allowed at once. -1 for no limit. If this limit is exceeded then automatic archival is triggered if enabled, otherwise an error is raised.                                                                                                   | No                        |
@@ -860,8 +1236,21 @@ If containers show unhealthy states (e.g., `Restarting`, `Exited`):
 | `GRAPHQL_DEFAULT_LIMIT`                      | Default GraphQL limit for results                                                                                                                                                                                                                                              | No                        |
 | `HTTP_PROXY_URL`                             | The URL for your environment http proxy                                                                                                                                                                                                                                        | No                        |
 | `HTTPS_PROXY_URL`                            | The URL for your environment https proxy                                                                                                                                                                                                                                       | No                        |
+| `INFERENCE_MAX_BODY_BYTES`                   | Largest request body in bytes the inference service accepts; the default is `67108864`                                                                                                                                                                                         | No                        |
+| `INFERENCE_SHARED_TOKEN`                     | The token every caller of the inference service sends, at least 32 characters; see [Inference Service](#inference-service)                                                                                                                                                     | Inference overlay only    |
 | `LOCAL_LICENSE_FILE_DIR`                     | Location of the directory that contains the FiftyOne Enterprise license file on the local server.                                                                                                                                                                              | Yes                       |
-| `NO_PROXY_LIST`                              | The list of servers that should bypass the proxy; if a proxy is in use this must include the list of FiftyOne services (`fiftyone-app, teams-api,teams-app,teams-cas` must be included, `teams-plugins` should be included for dedicated plugins configurations)               | No                        |
+| `MODEL_SERVER_ALLOWED_MEDIA_PREFIXES`        | JSON list of the scheme and host prefixes the model server fetches media from, such as `["https://minio.internal"]`; the default `[]` means any                                                                                                                                | No                        |
+| `MODEL_SERVER_ALLOWED_MODELS`                | JSON list of the models the model server serves at all; the default `[]` means any zoo model                                                                                                                                                                                   | No                        |
+| `MODEL_SERVER_ALLOWED_MODEL_KWARGS`          | JSON list of the model arguments the model server passes to the zoo loader; the default `[]` means any                                                                                                                                                                         | No                        |
+| `MODEL_SERVER_BIND_ADDRESS`                  | The host address the model server binds to; the default `127.0.0.1` reaches it from its own host only. See [Model Server](#model-server)                                                                                                                                       | No                        |
+| `MODEL_SERVER_BIND_PORT`                     | The host port the model server binds to; the default is `8080`                                                                                                                                                                                                                 | No                        |
+| `MODEL_SERVER_DECLARATIONS`                  | JSON list of zoo models the model server image does not declare, in its `catalog.py` fields; the inference service adds them with no rebuild. Add each to `MODEL_SERVER_ALLOWED_MODELS` when that is set. The default `[]` adds none                                           | No                        |
+| `MODEL_SERVER_IMAGE`                         | The model server image, as `repository:tag`                                                                                                                                                                                                                                    | Model server only         |
+| `MODEL_SERVER_MAX_LOADED_MODELS`             | Models the model server keeps loaded at once, least recently used evicted first; the default is `6`                                                                                                                                                                            | No                        |
+| `MODEL_SERVER_PRELOAD`                       | JSON list of the models the model server loads at start; the default is `["siglip-base-patch16-224-torch"]`                                                                                                                                                                    | No                        |
+| `MODEL_SERVER_TOKEN`                         | Bearer token the model server requires on every call but `/healthz` and `/readyz`, `/metrics` included; empty means none                                                                                                                                                       | No                        |
+| `MODEL_SERVER_URL`                           | The model server the inference service calls; the default `http://model-server:8080` is `compose.model-server.yaml` on the same worker                                                                                                                                         | No                        |
+| `NO_PROXY_LIST`                              | The list of servers that should bypass the proxy; if a proxy is in use this must include the FiftyOne services (`fiftyone-app,teams-api,teams-app,teams-cas`), plus `teams-plugins` for dedicated plugins and `inference,inference-labeler,model-server` with inference        | No                        |
 
 <!-- Reference Links -->
 [docker-install]: https://docs.docker.com/engine/install/
