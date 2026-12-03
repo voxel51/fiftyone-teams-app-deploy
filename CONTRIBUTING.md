@@ -39,6 +39,36 @@
         make helm-plugins
         ```
 
+    1. Install
+       [Skaffold](https://skaffold.dev/docs/install/).
+       We don't manage it with `asdf`
+       because its `asdf` plugin is no longer maintained.
+
+        - macOS (Homebrew)
+
+            ```shell
+            brew install skaffold
+            ```
+
+        - Linux (x86_64)
+
+            ```shell
+            curl \
+              --fail \
+              --location \
+              --output skaffold \
+              https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64 \
+              && sudo install skaffold /usr/local/bin/ \
+              && rm skaffold
+            ```
+
+            On ARM64,
+            replace `skaffold-linux-amd64` with `skaffold-linux-arm64`.
+
+        Confirm the install with `skaffold version`.
+        If the command still resolves to `~/.asdf/shims/skaffold`,
+        remove the old plugin with `asdf plugin remove skaffold`.
+
 ## Quickstart to Skaffold in Minikube
 
 1. Auth with gcloud for the project `computer-vision-team`
