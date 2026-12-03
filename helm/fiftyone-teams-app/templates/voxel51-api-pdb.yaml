@@ -12,10 +12,13 @@ metadata:
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
-  {{- if $s.podDisruptionBudget.minAvailable }}
-  minAvailable: {{ $s.podDisruptionBudget.minAvailable }}
-  {{- else if $s.podDisruptionBudget.maxUnavailable }}
-  maxUnavailable: {{ $s.podDisruptionBudget.maxUnavailable }}
+  {{- /* A zero is a real setting (maxUnavailable: 0 blocks every voluntary eviction), so test for unset rather than for truthiness. */}}
+  {{- $minAvailable := $s.podDisruptionBudget.minAvailable }}
+  {{- $maxUnavailable := $s.podDisruptionBudget.maxUnavailable }}
+  {{- if not (or (kindIs "invalid" $minAvailable) (eq (toString $minAvailable) "")) }}
+  minAvailable: {{ $minAvailable }}
+  {{- else if not (or (kindIs "invalid" $maxUnavailable) (eq (toString $maxUnavailable) "")) }}
+  maxUnavailable: {{ $maxUnavailable }}
   {{- else }}
   {{- fail "You must set either 'minAvailable' or 'maxUnavailable' for the PodDisruptionBudget." }}
   {{- end }}

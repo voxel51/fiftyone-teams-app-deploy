@@ -171,6 +171,9 @@ func (s *voxel51ApiTemplateTest) TestPodDisruptionBudget() {
 	}{
 		{"minAvailable", "1", func(pdb policyv1.PodDisruptionBudget) string { return pdb.Spec.MinAvailable.String() }},
 		{"maxUnavailable", "25%", func(pdb policyv1.PodDisruptionBudget) string { return pdb.Spec.MaxUnavailable.String() }},
+		// Zero is a setting, not an unset value.
+		{"minAvailable", "0", func(pdb policyv1.PodDisruptionBudget) string { return pdb.Spec.MinAvailable.String() }},
+		{"maxUnavailable", "0", func(pdb policyv1.PodDisruptionBudget) string { return pdb.Spec.MaxUnavailable.String() }},
 	}
 	for _, testCase := range testCases {
 		options := &helm.Options{SetValues: map[string]string{
