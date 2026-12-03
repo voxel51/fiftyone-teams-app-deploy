@@ -79,12 +79,6 @@ func TestHelmInference(t *testing.T) {
 	defer logPods(t, kubectlOptions, "app.kubernetes.io/name=fiftyone-model-server")
 	defer logEvents(t, kubectlOptions)
 
-	// The image is large and the box downloads its weights before it is
-	// ready. An inference service that starts before then and reaches the box
-	// at a fixed URL, from modelServer.name and replicas, never lists the
-	// box's models.
-	k8s.WaitUntilPodAvailable(t, kubectlOptions, modelServerRelease+"-0", 90, 10*time.Second)
-
 	releases := []struct {
 		name   string
 		values map[string]string
@@ -126,6 +120,10 @@ func TestHelmInference(t *testing.T) {
 		helm.Install(t, options, inferenceChart, release.name)
 	}
 
+	// The inference releases start while the model server is still loading,
+	// so the test covers a service that boots before its boxes. The image is
+	// large and the box downloads its weights before it is ready.
+	k8s.WaitUntilPodAvailable(t, kubectlOptions, modelServerRelease+"-0", 90, 10*time.Second)
 	for _, release := range releases {
 		k8s.WaitUntilDeploymentAvailable(t, kubectlOptions, release.name, 60, 5*time.Second)
 	}
