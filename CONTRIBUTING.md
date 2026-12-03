@@ -54,11 +54,12 @@
 
             ```shell
             curl \
+              --fail \
               --location \
               --output skaffold \
-              https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
-            sudo install skaffold /usr/local/bin/
-            rm skaffold
+              https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64 \
+              && sudo install skaffold /usr/local/bin/ \
+              && rm skaffold
             ```
 
             On ARM64,
