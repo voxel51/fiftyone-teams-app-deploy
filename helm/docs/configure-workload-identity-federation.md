@@ -326,7 +326,7 @@ To configure workload identity via the AWS CLI:
         rbac:
             serviceAccount:
                 annotations:
-                    iam.gke.io/gcp-service-account: IAM_ROLE_ARN
+                    eks.amazonaws.com/role-arn: IAM_ROLE_ARN
     serviceAccount:
         annotations:
             eks.amazonaws.com/role-arn: IAM_ROLE_ARN
