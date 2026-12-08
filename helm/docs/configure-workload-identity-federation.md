@@ -217,8 +217,6 @@ For bare-minimum access, FiftyOne Enterprise needs the following permissions
 for your media bucket(s) in AWS:
 
 - `s3:AbortMultipartUpload`
-- `s3:CompleteMultipartUpload`
-- `s3:CreateMultipartUpload`
 - `s3:DeleteObject`
 - `s3:GetBucketLocation`
 - `s3:GetObject`
@@ -253,8 +251,6 @@ To configure workload identity via the AWS CLI:
                 "Effect": "Allow",
                 "Action": [
                     "s3:AbortMultipartUpload",
-                    "s3:CompleteMultipartUpload",
-                    "s3:CreateMultipartUpload",
                     "s3:DeleteObject",
                     "s3:GetObject",
                     "s3:ListMultipartUploadParts",
@@ -361,8 +357,6 @@ To configure workload identity via Terraform:
                     Effect = "Allow"
                     Action = [
                         "s3:AbortMultipartUpload",
-                        "s3:CompleteMultipartUpload",
-                        "s3:CreateMultipartUpload",
                         "s3:DeleteObject",
                         "s3:GetObject",
                         "s3:ListMultipartUploadParts",
