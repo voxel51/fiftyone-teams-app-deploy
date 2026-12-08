@@ -272,14 +272,6 @@ For all options, see
    You can also add it with the Management SDK's
    `fom.add_cloud_credentials()`.
 
-To sign with one HMAC key for the whole deployment instead,
-for buckets with no GCP cloud credential,
-mount a JSON file `{"access_id": "GOOG1E...", "secret": "..."}`
-from a Kubernetes Secret on `apiSettings`, `appSettings`, `pluginsSettings`,
-`delegatedOperatorDeployments.template` and
-`delegatedOperatorJobTemplates.template` (`volumes` and `volumeMounts`),
-and set `FIFTYONE_GCS_HMAC_KEY_FILE` to its path in each one's `env`.
-
 If creating the key fails, check the organization policy
 `iam.disableServiceAccountKeyCreation`.
 It blocks creating both service account keys and HMAC keys,

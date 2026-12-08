@@ -584,8 +584,7 @@ cloud storage platform of choice:
   ([details](https://docs.voxel51.com/enterprise/installation.html#signed-urls)).
   Signing is local, so no IAM sign permission is needed:
   - GCS: a GCP cloud credential holding a service account key
-    or an HMAC key, or an HMAC key file named by `FIFTYONE_GCS_HMAC_KEY_FILE`
-    in the job's `ENV_VARS`.
+    or an HMAC key.
     Keyless credentials, such as an attached service account, cannot sign.
   - Azure: with an Entra ID identity, a role that includes
     `generateUserDelegationKey`, such as Storage Blob Data Reader.

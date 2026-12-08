@@ -728,22 +728,8 @@ cannot sign URLs.
 To create either key, see
 [GCS signing key](https://docs.voxel51.com/enterprise/installation.html#gcs-signing-key).
 
-To sign with one HMAC key for the whole deployment instead,
-for buckets with no GCP cloud credential,
-mount a JSON file `{"access_id": "GOOG1E...", "secret": "..."}`
-into `fiftyone-app`, `teams-api`, `teams-plugins` and your
-delegated operator services (`teams-do` and any others you run),
-and set `FIFTYONE_GCS_HMAC_KEY_FILE` to its path in each one,
-for example in `compose.override.yaml`:
-
-```yaml
-services:
-  fiftyone-app:
-    environment:
-      FIFTYONE_GCS_HMAC_KEY_FILE: /opt/secrets/gcs-hmac-key.json
-    volumes:
-      - ./gcs-hmac-key.json:/opt/secrets/gcs-hmac-key.json:ro
-```
+Leave "Buckets" empty to use the key for every bucket
+that has no credential of its own.
 
 ### Terms of Service, Privacy, and Imprint URLs
 
@@ -873,7 +859,6 @@ If containers show unhealthy states (e.g., `Restarting`, `Exited`):
 | `FIFTYONE_DO_LEGACY_EXPIRATION_MINUTES`      | The amount of time in minutes that an unmonitored delegated operation can run before being automatically terminated. Default is `FIFTYONE_DO_EXPIRATION_DAYS` converted to minutes. If this field is provided it will override `FIFTYONE_DO_EXPIRATION_DAYS`.                  | No                        |
 | `FIFTYONE_ENCRYPTION_KEY`                    | Used to encrypt storage credentials in MongoDB                                                                                                                                                                                                                                 | Yes                       |
 | `FIFTYONE_ENV`                               | GraphQL verbosity for the `fiftyone-teams-api` service; `production` will not log every GraphQL query, any other value will                                                                                                                                                    | No                        |
-| `FIFTYONE_GCS_HMAC_KEY_FILE`                 | Path to a JSON file `{"access_id": "GOOG1E...", "secret": "..."}` holding an HMAC key that signs Google Cloud Storage URLs for buckets with no GCP cloud credential. Set in the `fiftyone-app`, `teams-api`, `teams-plugins`, and `teams-do` services.                         | No                        |
 | `FIFTYONE_LOGGING_FORMAT`                    | The format to use for log messages; `json` or `text`. The default is `text`.                                                                                                                                                                                                   | No                        |
 | `FIFTYONE_MCP_RESOURCE_URL`                  | The URL agent-scoped MCP/CLI tokens are bound to; must equal `CAS_OAUTH_RESOURCE` exactly; defaults to `${BASE_URL}/api/proxy/fiftyone-teams`                                                                                                                                  | No                        |
 | `FIFTYONE_PLUGINS_DIR`                       | Persistent directory inside the containers for plugins to be mounted to. `teams-api` must have write access to this directory, all plugin nodes must have read access to this directory.                                                                                       | No                        |
