@@ -20,6 +20,7 @@
   - [A Note On Database Migrations](#a-note-on-database-migrations)
   - [From FiftyOne Enterprise Version 2.0.0 and Later](#from-fiftyone-enterprise-version-200-and-later)
     - [FiftyOne Enterprise v2.26+ Compose Files Moved to `docker/`](#fiftyone-enterprise-v226-compose-files-moved-to-docker)
+    - [FiftyOne Enterprise v2.26+ Auto Join After Legacy Authentication](#fiftyone-enterprise-v226-auto-join-after-legacy-authentication)
     - [FiftyOne Enterprise v2.26+ Invitations and Service Accounts](#fiftyone-enterprise-v226-invitations-and-service-accounts)
     - [FiftyOne Enterprise v2.25+ Activity Analytics](#fiftyone-enterprise-v225-activity-analytics)
     - [FiftyOne Enterprise v2.23+ Service Orchestrators](#fiftyone-enterprise-v223-service-orchestrators)
@@ -329,6 +330,33 @@ To upgrade:
    The script prints the command.
    Keep your other old volumes
    until you've checked the data in the new stack.
+
+#### FiftyOne Enterprise v2.26+ Auto Join After Legacy Authentication
+
+If your deployment used the `legacy` authentication mode,
+`teams-cas` moves your Auth0 organization, members, roles, and groups
+into MongoDB the first time it starts after the upgrade.
+You don't need to run a migration yourself.
+
+After that move, only invited users can join,
+unless you turn on auto join.
+Invitations stay on unless your Auth0 organization turned them off.
+Auto join lets anyone who can log in through your identity provider
+join without an invitation.
+To turn it on during the move,
+add `CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`
+to the `teams-cas` `environment` in `compose.override.yaml`
+before you upgrade.
+`teams-cas` reads it only when it creates the Auth0 provider
+or moves a `legacy` deployment.
+Later, change auto join in the CAS Super Admin UI instead:
+see [Enable Auto Join](../README.md#enable-auto-join).
+
+> [!NOTE]
+> Before v2.28.0, `teams-cas` turned auto join on
+> when any connection of your Auth0 organization
+> added users to the organization at login,
+> unless `CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING` was set.
 
 #### FiftyOne Enterprise v2.26+ Invitations and Service Accounts
 

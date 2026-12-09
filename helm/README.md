@@ -489,6 +489,15 @@ In the steps below, `<DNS_NAME>` is the ingress hostname you set for
 
 ### Enable Auto Join
 
+Without auto join, only invited users can join.
+Auto join lets anyone who can log in through your identity provider
+join without an invitation.
+Instead of the steps below, you can set
+`casSettings.env.CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`
+before `teams-cas` first starts.
+`teams-cas` reads it only when it creates the Auth0 provider,
+so change auto join here after that.
+
 1. Navigate to `https://<DNS_NAME>/cas/providers`
 1. Select *+ Edit*
 1. Select *Allow auto join*
