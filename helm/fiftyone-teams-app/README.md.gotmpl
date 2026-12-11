@@ -629,14 +629,14 @@ for questions regarding storage and encryption.
 
 Deployments with a usage-based billing license
 show admins a Settings > Billing page.
-The page shows the reporting status,
-the current quarter's invoice estimate,
+The page shows the reporting status
 and the reporting actions.
 
-To limit what the page shows,
+To change what the page shows,
 set `FIFTYONE_BILLING_PAGE` in `apiSettings.env` to one of these values:
 
-- `status` hides the invoice estimate.
+- `status` (default) doesn't show the invoice estimate.
+- `full` also shows the current quarter's invoice estimate.
 - `off` hides the page,
   and `teams-api` refuses its reads and actions.
 
