@@ -221,6 +221,13 @@ services:
       EXAMPLE_VARIABLE: example-value
 ```
 
+To let anyone who can log in through your identity provider
+join without an invitation,
+add `CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`
+to the `teams-cas` `environment`.
+Without it, only invited users can join
+until you [enable auto join](#enable-auto-join) in the CAS Super Admin UI.
+
 ### :package: Official Docker Images
 
 Voxel51 publishes the following private FiftyOne Enterprise images to Docker
@@ -442,11 +449,11 @@ FiftyOne.
 Without auto join, only invited users can join.
 Auto join lets anyone who can log in through your identity provider
 join without an invitation.
-Instead of the steps below, you can add
-`CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`
-to the `teams-cas` `environment` in `compose.override.yaml`
-before `teams-cas` first starts.
-`teams-cas` reads it only when it creates the Auth0 provider,
+If you added `CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`
+to `compose.override.yaml` in
+[Step 3](#3-create-a-composeoverrideyaml-to-override-configuration),
+it's already on.
+`teams-cas` reads that variable only when it creates the Auth0 provider,
 so change auto join here after that.
 
 1. Navigate to `https://<ENVIRONMENT>.fiftyone.ai/cas/providers`.

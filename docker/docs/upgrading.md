@@ -325,6 +325,10 @@ To upgrade:
    or your old deployment used a different project name,
    name it with `--from-project`.
    The skip message lists other projects on the host that have a plugins volume.
+1. If your deployment used the `legacy` authentication mode,
+   decide whether to turn on auto join during the move.
+   See
+   [Auto Join After Legacy Authentication](#fiftyone-enterprise-v226-auto-join-after-legacy-authentication).
 1. Start the stack with the same `-f` options and `up -d`.
 1. Once the new stack works, remove the old plugins volume.
    The script prints the command.
@@ -338,7 +342,7 @@ If your deployment used the `legacy` authentication mode,
 into MongoDB the first time it starts after the upgrade.
 You don't need to run a migration yourself.
 
-After that move, only invited users can join,
+From v2.28.0, after that move only invited users can join,
 unless you turn on auto join.
 Invitations stay on unless your Auth0 organization turned them off.
 Auto join lets anyone who can log in through your identity provider

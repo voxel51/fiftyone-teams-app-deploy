@@ -136,7 +136,7 @@ CAS moves your Auth0 organization, members, roles, and groups into MongoDB
 the first time it starts after the upgrade.
 You don't need to run a migration yourself.
 
-After that move, only invited users can join,
+From v2.28.0, after that move only invited users can join,
 unless you turn on auto join.
 Invitations stay on unless your Auth0 organization turned them off.
 Auto join lets anyone who can log in through your identity provider
@@ -160,6 +160,9 @@ Before you upgrade, update your `values.yaml`:
 1. Remove `casSettings.env.FIFTYONE_AUTH_MODE` if it's set.
 1. Remove `secret.fiftyone.cookieSecret` if it's set.
    No FiftyOne Enterprise service reads it.
+1. If your deployment used the `legacy` mode
+   and anyone who can log in through your identity provider should join,
+   set `casSettings.env.CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`.
 
 #### FiftyOne Enterprise v2.26+ Invitations and Service Accounts
 

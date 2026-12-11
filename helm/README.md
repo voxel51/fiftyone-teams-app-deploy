@@ -206,6 +206,12 @@ kubectl create secret generic regcred \
 > [Usage](./fiftyone-teams-app/README.md#usage) section for the full
 > `namespace.name` configuration note.
 
+To let anyone who can log in through your identity provider
+join without an invitation, also set
+`casSettings.env.CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`.
+Without it, only invited users can join
+until you [enable auto join](#enable-auto-join) in the CAS Super Admin UI.
+
 For the full list of available settings, see
 [Values](./fiftyone-teams-app/README.md#values).
 
@@ -492,10 +498,9 @@ In the steps below, `<DNS_NAME>` is the ingress hostname you set for
 Without auto join, only invited users can join.
 Auto join lets anyone who can log in through your identity provider
 join without an invitation.
-Instead of the steps below, you can set
-`casSettings.env.CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`
-before `teams-cas` first starts.
-`teams-cas` reads it only when it creates the Auth0 provider,
+If you set `casSettings.env.CAS_NEW_PROVIDER_ENABLE_AUTO_ONBOARDING: true`
+in [Step 3](#gear-step-3-configure-valuesyaml), it's already on.
+`teams-cas` reads that variable only when it creates the Auth0 provider,
 so change auto join here after that.
 
 1. Navigate to `https://<DNS_NAME>/cas/providers`
