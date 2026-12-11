@@ -93,3 +93,41 @@ If you leave one out, Docker Compose recreates services without its settings
 (for example, `teams-api` without its plugin settings),
 and can stop that file's services.
 If you add one you don't use, Docker Compose creates its services.
+
+## Usage insights (licences without billing)
+
+Deployments without a usage-based billing license can send
+the same usage reports to Voxel51 for insights only.
+Voxel51 never prices or invoices them,
+and they change nothing in the deployment:
+seat limits stay as licensed, there is no billing page,
+and a failed report is retried quietly without affecting users.
+
+To opt in, ask Voxel51 for a usage insights write key.
+It looks like `https://fo_ins_<id>:<secret>@billing.fiftyone.ai`:
+it names the server to report to and identifies your reports.
+Keep it secret like a password.
+Set it as `FIFTYONE_USAGE_INSIGHTS` on `teams-cas`;
+anything else, unset included, sends nothing.
+To stop, remove it, or ask Voxel51 to revoke the key.
+
+Each report is encrypted with the write key before it leaves the deployment.
+Your license file is never sent.
+
+Each report sends the same data as a billing report:
+
+- Users: email, role, and join date, for active users only
+- Service accounts: ID, name, role, and join date, for active accounts only
+- User and service account activity: joins, leaves, and role changes, with timestamps
+- Compute: each delegated operation run, with its operator name and queued, start and end times
+- Daily usage totals: for example API calls, datasets, samples, annotations, and database size
+- The organization ID and a deployment ID
+
+No dataset contents, media, labels, or credentials are sent.
+Outbound HTTPS to the billing server is needed.
+
+Set it in your `.env` file, then run your usual `docker compose ... up -d` command as above:
+
+```shell
+FIFTYONE_USAGE_INSIGHTS=https://fo_ins_<id>:<secret>@billing.fiftyone.ai
+```
