@@ -424,6 +424,9 @@ Kubernetes: `>=1.31-0`
 | modelServer.tokenSecret | string | `""` | Existing Secret holding the model servers' bearer token under the key `token`: the fiftyone-model-server chart's `token` (its Secret `<name>-token` from `token.value`, or your own). Empty: the model servers check no token. |
 | modelServer.urls | list | `[]` | The model servers, one URL per box, used instead of `name` and `replicas` when set: for model servers in another namespace or cluster. |
 | nodeSelector | object | `{}` | Node selector of both pods. |
+| ownServers.allowCidrs | list | `[]` | Private ranges (CIDRs) an own server may resolve to, such as the network your model servers run in. Loopback, link-local (the metadata server) and multicast stay refused whatever this says. |
+| ownServers.caSecret | string | `""` | An existing Secret whose `ca.pem` key holds the PEM CA bundle own servers' certificates chain to, trusted in addition to the public CAs. Certificates and host names are always checked. |
+| ownServers.denyCidrs | list | `[]` | Ranges (CIDRs) refused on top of the built-in list. Wins over `allowCidrs`. |
 | podSecurityContext | object | `{}` | Pod security context of both pods, added to `runAsNonRoot: true`, `runAsUser: 1000` and `runAsGroup: 1000`. Those cannot be set to false or 0. |
 | resources | object | `{"limits":{},"requests":{}}` | Inference service container resources. |
 | secretEnv | object | `{}` | Environment variables of the inference service from existing Secrets, such as the LLM token a backend's `auth.tokenEnv` names. |

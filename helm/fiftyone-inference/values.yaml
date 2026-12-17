@@ -118,6 +118,22 @@ maxBodyBytes: 67108864
 # -- Extra environment variables of the inference service, by name.
 env: {}
 
+# Organizations' own model servers (Models > Connections, a connection with
+# its own endpoint switched on for the Agentic Labeler). By default the
+# service calls only public addresses over https with a public CA.
+ownServers:
+  # -- Private ranges (CIDRs) an own server may resolve to, such as the
+  # network your model servers run in. Loopback, link-local (the metadata
+  # server) and multicast stay refused whatever this says.
+  allowCidrs: []
+  # -- Ranges (CIDRs) refused on top of the built-in list. Wins over
+  # `allowCidrs`.
+  denyCidrs: []
+  # -- An existing Secret whose `ca.pem` key holds the PEM CA bundle own
+  # servers' certificates chain to, trusted in addition to the public CAs.
+  # Certificates and host names are always checked.
+  caSecret: ""
+
 # Not set by default, as in the main chart. The service sizes how many request
 # bodies it holds at once from its memory limit, and refuses to start when the
 # limit cannot hold one `maxBodyBytes` body: 1Gi holds two 64 MiB bodies.

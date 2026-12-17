@@ -897,6 +897,26 @@ so a context window sizes the examples wrong for other models.
 We wrote the labeler's prompts and parsing for Gemma,
 so check the labels it produces on your model.
 
+#### Own model servers
+
+An organization can label with its own OpenAI-compatible model server:
+in Models > Connections, a connection with its own endpoint,
+switched on for the Agentic Labeler, with a model family for each model.
+The inference service calls that server for the organization.
+By default it calls only public addresses, over https,
+with a certificate from a public CA.
+For a server inside your network:
+
+- Set `OWN_SERVER_ALLOW_CIDRS` to the ranges it may resolve to,
+  such as `10.0.0.0/8`.
+  Loopback, link-local (the cloud metadata server) and multicast
+  addresses stay refused whatever this says.
+- If its certificate comes from an internal CA,
+  mount the CA bundle into the inference container
+  and set `OWN_SERVER_CA_FILE` to its path.
+  The certificate and the host name are always checked,
+  and plain http is refused.
+
 #### Things to know
 
 - **Token rotation.**
@@ -1251,6 +1271,9 @@ If containers show unhealthy states (e.g., `Restarting`, `Exited`):
 | `MODEL_SERVER_TOKEN`                         | Bearer token the model server requires on every call but `/healthz` and `/readyz`, `/metrics` included; empty means none                                                                                                                                                       | No                        |
 | `MODEL_SERVER_URL`                           | The model server the inference service calls; the default `http://model-server:8080` is `compose.model-server.yaml` on the same worker                                                                                                                                         | No                        |
 | `NO_PROXY_LIST`                              | The list of servers that should bypass the proxy; if a proxy is in use this must include the FiftyOne services (`fiftyone-app,teams-api,teams-app,teams-cas`), plus `teams-plugins` for dedicated plugins and `inference,inference-labeler,model-server` with inference        | No                        |
+| `OWN_SERVER_ALLOW_CIDRS`                     | Comma separated private ranges (CIDRs) an organization's own model server may resolve to; empty allows public addresses only; see [Own model servers](#own-model-servers)                                                                                                      | No                        |
+| `OWN_SERVER_CA_FILE`                         | Path, inside the inference container, of a PEM CA bundle own model servers' certificates chain to, trusted beside the public CAs                                                                                                                                               | No                        |
+| `OWN_SERVER_DENY_CIDRS`                      | Comma separated ranges (CIDRs) refused for own model servers on top of the built-in list                                                                                                                                                                                       | No                        |
 
 <!-- Reference Links -->
 [docker-install]: https://docs.docker.com/engine/install/

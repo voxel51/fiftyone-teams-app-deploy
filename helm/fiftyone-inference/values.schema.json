@@ -202,6 +202,36 @@
       "title": "nodeSelector",
       "type": "object"
     },
+    "ownServers": {
+      "description": "Organizations' own model servers (Models \u003e Connections, a connection with\nits own endpoint switched on for the Agentic Labeler). By default the\nservice calls only public addresses over https with a public CA.",
+      "properties": {
+        "allowCidrs": {
+          "description": "Private ranges (CIDRs) an own server may resolve to, such as the\nnetwork your model servers run in. Loopback, link-local (the metadata\nserver) and multicast stay refused whatever this says.",
+          "items": {
+            "required": []
+          },
+          "title": "allowCidrs",
+          "type": "array"
+        },
+        "caSecret": {
+          "default": "",
+          "description": "An existing Secret whose `ca.pem` key holds the PEM CA bundle own\nservers' certificates chain to, trusted in addition to the public CAs.\nCertificates and host names are always checked.",
+          "title": "caSecret",
+          "type": "string"
+        },
+        "denyCidrs": {
+          "description": "Ranges (CIDRs) refused on top of the built-in list. Wins over\n`allowCidrs`.",
+          "items": {
+            "required": []
+          },
+          "title": "denyCidrs",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "ownServers",
+      "type": "object"
+    },
     "podSecurityContext": {
       "description": "Pod security context of both pods, added to `runAsNonRoot: true`,\n`runAsUser: 1000` and `runAsGroup: 1000`. Those cannot be set to false or 0.",
       "required": [],
