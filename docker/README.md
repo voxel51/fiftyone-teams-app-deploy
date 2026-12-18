@@ -738,6 +738,8 @@ To add the inference service:
     services:
       fiftyone-app:
         environment: *inference-env
+      teams-api:
+        environment: *inference-env
       teams-plugins:
         environment: *inference-env
       teams-do:

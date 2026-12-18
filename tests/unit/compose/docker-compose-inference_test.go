@@ -272,7 +272,7 @@ func TestDockerComposeInferenceReadmeOverride(t *testing.T) {
 		project, err := inferenceProject(t, dir, inferenceEnv, []string{"labeler"}, append(files, readmeInferenceOverride(t, dir))...)
 		require.NoError(t, err, dir)
 
-		for _, name := range []string{"fiftyone-app", "teams-plugins", "teams-do"} {
+		for _, name := range []string{"fiftyone-app", "teams-api", "teams-plugins", "teams-do"} {
 			service, err := project.GetService(name)
 			require.NoError(t, err, name)
 			for key, value := range expected {

@@ -294,6 +294,7 @@ inference:
 The fiftyone-teams-app chart then sets these variables on:
 
 - `fiftyone-app`, which serves the App's model features
+- `teams-api`, which serves the Models page's catalog
 - the dedicated plugins
 - each delegated operator deployment
 - each delegated operator job template
