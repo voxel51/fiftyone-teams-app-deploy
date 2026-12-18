@@ -450,6 +450,7 @@ Create a merged list of environment variables for fiftyone-teams-api
 {{- end }}
 {{- include "telemetry.redis-url-env" . }}
 {{- include "fiftyone-mq.redis-url-env" . }}
+{{- include "fiftyone-teams-app.inference-env" (dict "ctx" . "env" .Values.apiSettings.env "secretEnv" .Values.apiSettings.secretEnv) }}
 {{- range $key, $val := .Values.apiSettings.env }}
 {{- if not (kindIs "invalid" $val) }}
 - name: {{ $key }}

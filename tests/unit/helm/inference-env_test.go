@@ -99,6 +99,14 @@ var inferenceComponents = []struct {
 		"delegatedOperatorJobTemplates.serviceOrchestrators.cpuServiceOrc",
 		"cpuServiceOrc.yaml",
 	},
+	{
+		// The Models page's catalog
+		"teams-api",
+		"templates/api-deployment.yaml",
+		map[string]string{},
+		"apiSettings",
+		"",
+	},
 }
 
 // containerEnv renders the template and returns the env of its first
