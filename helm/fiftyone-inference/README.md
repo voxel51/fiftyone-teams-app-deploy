@@ -270,6 +270,23 @@ secretEnv:
     secretKey: apiKey
 ```
 
+### Keep the Models page settings
+
+By default, the service keeps in memory
+which models each org turns on and off on the Models page.
+A restart resets them.
+To keep them, store them in MongoDB.
+The FiftyOne Enterprise database works:
+the service uses its own `inference` database in it.
+
+```yaml
+storeMode: mongo
+secretEnv:
+  MONGO_URI:
+    secretName: fiftyone-teams-secrets
+    secretKey: mongodbConnectionString
+```
+
 ## Connect FiftyOne Enterprise
 
 Set these values in the fiftyone-teams-app chart.

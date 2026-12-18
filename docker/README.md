@@ -775,6 +775,24 @@ To add the inference service:
       up -d
     ```
 
+#### Keep the Models page settings
+
+By default, the service keeps in memory
+which models each org turns on and off on the Models page.
+A restart resets them.
+To keep them, store them in MongoDB,
+in `compose.override.yaml`.
+The FiftyOne Enterprise database works:
+the service uses its own `inference` database in it.
+
+```yaml
+services:
+  inference:
+    environment:
+      STORE_MODE: mongo
+      MONGO_URI: ${FIFTYONE_DATABASE_URI}
+```
+
 #### Add an LLM and the agentic labeler
 
 To add an LLM:
