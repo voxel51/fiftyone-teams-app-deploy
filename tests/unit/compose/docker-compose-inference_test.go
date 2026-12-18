@@ -71,6 +71,10 @@ func TestDockerComposeInference(t *testing.T) {
 		require.True(t, inference.Volumes[0].ReadOnly, dir)
 		require.Equal(t, "8080", *inference.Environment["PORT"])
 		require.Equal(t, "67108864", *inference.Environment["MAX_BODY_BYTES"])
+		// Own model servers: public addresses and public CAs only by default
+		require.Equal(t, "", *inference.Environment["OWN_SERVER_ALLOW_CIDRS"])
+		require.Equal(t, "", *inference.Environment["OWN_SERVER_DENY_CIDRS"])
+		require.Equal(t, "", *inference.Environment["OWN_SERVER_CA_FILE"])
 		require.Equal(t, "always", inference.Restart)
 		require.Equal(t, "6m0s", inference.StopGracePeriod.String())
 		// Reached over the project network only

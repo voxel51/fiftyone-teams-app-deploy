@@ -788,3 +788,44 @@ func (s *inferenceTemplateTest) TestRefusesNoLicense() {
 	s.ErrorContains(err, "/licenseSecrets/0")
 	s.ErrorContains(err, "minLength")
 }
+
+// Organizations' own model servers: allowed private ranges, refused ranges
+// and an internal CA, each only when set
+func (s *inferenceTemplateTest) TestOwnServers() {
+	deployment := s.deployment(withToken(map[string]string{
+		"ownServers.allowCidrs[0]": "10.0.0.0/8",
+		"ownServers.allowCidrs[1]": "fd00::/8",
+		"ownServers.denyCidrs[0]":  "10.9.0.0/16",
+		"ownServers.caSecret":      "own-server-ca",
+	}), "templates/deployment.yaml")
+	spec := deployment.Spec.Template.Spec
+	env := envOf(spec.Containers[0])
+
+	s.Equal("10.0.0.0/8,fd00::/8", env["OWN_SERVER_ALLOW_CIDRS"].Value)
+	s.Equal("10.9.0.0/16", env["OWN_SERVER_DENY_CIDRS"].Value)
+	s.Equal("/etc/inference/own-server-ca/ca.pem", env["OWN_SERVER_CA_FILE"].Value)
+
+	var mounted bool
+	for _, mount := range spec.Containers[0].VolumeMounts {
+		if mount.Name == "own-server-ca" {
+			mounted = true
+			s.Equal("/etc/inference/own-server-ca", mount.MountPath)
+			s.True(mount.ReadOnly)
+		}
+	}
+	s.True(mounted)
+	var source string
+	for _, volume := range spec.Volumes {
+		if volume.Name == "own-server-ca" {
+			source = volume.Secret.SecretName
+			s.Equal("ca.pem", volume.Secret.Items[0].Key)
+		}
+	}
+	s.Equal("own-server-ca", source)
+
+	// None of it by default: public addresses and public CAs only
+	plain := envOf(s.deployment(withToken(nil), "templates/deployment.yaml").Spec.Template.Spec.Containers[0])
+	s.NotContains(plain, "OWN_SERVER_ALLOW_CIDRS")
+	s.NotContains(plain, "OWN_SERVER_DENY_CIDRS")
+	s.NotContains(plain, "OWN_SERVER_CA_FILE")
+}

@@ -60,6 +60,18 @@ spec:
             - name: BACKENDS
               value: |
                 {{- include "inference.backends" . | nindent 16 }}
+            {{- with .Values.ownServers.allowCidrs }}
+            - name: OWN_SERVER_ALLOW_CIDRS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.ownServers.denyCidrs }}
+            - name: OWN_SERVER_DENY_CIDRS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- if .Values.ownServers.caSecret }}
+            - name: OWN_SERVER_CA_FILE
+              value: /etc/inference/own-server-ca/ca.pem
+            {{- end }}
             {{- range $name, $value := .Values.env }}
             - name: {{ $name }}
               value: {{ $value | quote }}
@@ -120,7 +132,20 @@ spec:
               mountPath: /etc/inference/endpoints
               readOnly: true
             {{- end }}
+            {{- if .Values.ownServers.caSecret }}
+            - name: own-server-ca
+              mountPath: /etc/inference/own-server-ca
+              readOnly: true
+            {{- end }}
       volumes:
+        {{- if .Values.ownServers.caSecret }}
+        - name: own-server-ca
+          secret:
+            secretName: {{ .Values.ownServers.caSecret }}
+            items:
+              - key: ca.pem
+                path: ca.pem
+        {{- end }}
         {{- if and .Values.modelServer.enabled .Values.modelServer.endpointsSecret }}
         - name: endpoints
           secret:

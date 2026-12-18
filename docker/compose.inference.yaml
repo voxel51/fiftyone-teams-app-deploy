@@ -33,6 +33,14 @@ services:
       MAX_BODY_BYTES: ${INFERENCE_MAX_BODY_BYTES:-67108864}
       # The model servers' bearer token, the same as theirs. Empty: none
       MODEL_SERVER_TOKEN: ${MODEL_SERVER_TOKEN:-}
+      # Organizations' own model servers (a labeler connection with its own
+      # endpoint): private ranges they may resolve to (comma separated
+      # CIDRs), ranges refused on top of the built-in list, and a PEM CA
+      # bundle (mount it, then set its path) trusted beside the public CAs.
+      # Empty: public addresses and public CAs only
+      OWN_SERVER_ALLOW_CIDRS: ${OWN_SERVER_ALLOW_CIDRS:-}
+      OWN_SERVER_DENY_CIDRS: ${OWN_SERVER_DENY_CIDRS:-}
+      OWN_SERVER_CA_FILE: ${OWN_SERVER_CA_FILE:-}
       PORT: 8080
       STORE_MODE: memory
       # The model server, whose models the service reads from it (GET
