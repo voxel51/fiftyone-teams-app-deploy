@@ -67,6 +67,9 @@ jobs:
   helm-unit:
     needs: modified-files
     if: ${{ needs.modified-files.outputs.helm-unit-required == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/test-helm.yml
     secrets:
       ORG_RO_ALOHA_GITHUB_WORKFLOWS_FG_PAT: ${{ secrets.ORG_RO_ALOHA_GITHUB_WORKFLOWS_FG_PAT }}
