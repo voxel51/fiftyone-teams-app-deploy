@@ -115,9 +115,12 @@ Each report sends the same data as a billing report:
 
 - Users: email, role, and join date, for active users only
 - Service accounts: ID, name, role, and join date, for active accounts only
-- User and service account activity: joins, leaves, and role changes, with timestamps
-- Compute: each delegated operation run, with its operator name and queued, start and end times
-- Daily usage totals: for example API calls, datasets, samples, annotations, and database size
+- User and service account activity:
+  joins, leaves, and role changes, with timestamps
+- Compute: each delegated operation run,
+  with its operator name and queued, start and end times
+- Daily usage totals:
+  for example API calls, datasets, samples, annotations, and database size
 - The organization ID and a deployment ID
 
 No dataset contents, media, labels, or credentials are sent.
