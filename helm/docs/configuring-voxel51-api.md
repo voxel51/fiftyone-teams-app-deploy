@@ -11,7 +11,11 @@ off by default.
 - [Enabling](#enabling)
 - [Routing](#routing)
 - [Tasks](#tasks)
+- [Management](#management)
 - [Storage](#storage)
+- [PostgreSQL datasets](#postgresql-datasets)
+- [Running more than one pod](#running-more-than-one-pod)
+- [Activity](#activity)
 - [Logging in from the CLI](#logging-in-from-the-cli)
 - [Monitoring](#monitoring)
 
@@ -27,7 +31,13 @@ voxel51ApiSettings:
 This renders one Deployment and one Service named `voxel51-api`. The database
 connection, the database name, the auth secret and the address of `teams-cas`
 come from the values `teams-api` already uses, so there is nothing else to
-set for a first install.
+set for a first install. The chart also sets the address of `teams-api`
+(`V51_MANAGEMENT_GRAPHQL_URL`), the address of the app (`V51_APP_URL`, from
+`teamsAppSettings.dnsName`) and, when `teams-api` has them in
+`apiSettings.env`, `FIFTYONE_DISABLED_OPERATORS` and
+`FIFTYONE_DEFAULT_DATASET_PERMISSION`. A variable you name in
+`voxel51ApiSettings.env` or `voxel51ApiSettings.secretEnv` replaces the one
+the chart would set.
 
 To check it, create an API key in the app and call:
 
@@ -53,6 +63,18 @@ queries may run for a while: give the route the same timeout as `teams-api`.
 `V51_TASKS_MODE: direct` (the default) writes delegated operations to the
 database, where the delegated operators of this deployment pick them up. An
 operator must be enabled for the caller as it is in the app.
+
+The delegated operators run the work of the SDK with the built-in operators
+of their image, so `voxel51-api` and the delegated operators must come from
+the same release. `apiSettings.env.FIFTYONE_DISABLED_OPERATORS` applies to
+tasks submitted here as it does in the app.
+
+## Management
+
+The management calls of the SDK (users, groups, API keys, dataset
+permissions, secrets, plugins, snapshots) are forwarded to `teams-api`
+inside the cluster, with the credential of the caller: `teams-api` decides
+what each caller may do, as it does for the app.
 
 ## Storage
 
@@ -88,6 +110,53 @@ saved credential for `voxel51-api` to sign with: save one in the app.
 Clients send media bytes to the bucket, not to this service, so they must be
 able to reach the bucket. When a script reads a cloud path itself, it uses
 the credentials of the machine it runs on.
+
+## PostgreSQL datasets
+
+Datasets are stored in MongoDB unless one is created with
+`backend: postgres`. To allow those, create a database on a PostgreSQL
+server, put its connection URI in a Secret, and name the Secret:
+
+```yaml
+voxel51ApiSettings:
+  postgres:
+    secretName: voxel51-api-postgres
+    secretKey: uri
+```
+
+The chart does not install PostgreSQL. `voxel51-api` creates its schemas
+and tables itself, so the role needs `CREATE` on the database. Each pod opens at
+most `voxel51ApiSettings.postgres.maxConns` connections (20): keep
+`replicaCount` times that under the connection limit of the server. Without
+a Secret, a create with `backend: postgres` answers `501`.
+
+## Running more than one pod
+
+Each pod keeps its own rate limits and idempotency keys, so with the default
+two pods a limit is counted per pod. To share them, name a Secret that holds
+the URL of a Redis:
+
+```yaml
+voxel51ApiSettings:
+  redis:
+    secretName: voxel51-api-redis
+    secretKey: url
+```
+
+Use an instance that may evict, not the queue of `fiftyoneMq`.
+
+When a pod is told to stop it keeps serving for
+`voxel51ApiSettings.shutdown.delaySeconds` (10) while the ingress takes it
+out of rotation, then gives the requests in flight
+`voxel51ApiSettings.shutdown.timeoutSeconds` (40) to finish.
+`voxel51ApiSettings.terminationGracePeriodSeconds` (60) must cover both.
+
+## Activity
+
+When `activitySettings.enabled` is `true`, the changes made through the SDK
+and the CLI are published to the queue of `fiftyoneMq` and appear in the
+activity feed and the audit log with those made in the app. When it is
+`false`, they are written to the log of `voxel51-api` only.
 
 ## Logging in from the CLI
 

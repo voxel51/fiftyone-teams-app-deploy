@@ -122,6 +122,141 @@ func (s *voxel51ApiTemplateTest) TestDeployment() {
 	s.Equal("1", values["V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS"])
 }
 
+// envOf renders the deployment and returns the plain and the secret
+// environment variables of its container, failing on a name set twice.
+func (s *voxel51ApiTemplateTest) envOf(setValues map[string]string) (*appsv1.Deployment, map[string]string, map[string]string) {
+	setValues["voxel51ApiSettings.enabled"] = "true"
+	output := helm.RenderTemplate(s.T(), &helm.Options{SetValues: setValues}, s.chartPath, s.releaseName, []string{"templates/voxel51-api-deployment.yaml"})
+
+	var deployment appsv1.Deployment
+	helm.UnmarshalK8SYaml(s.T(), output, &deployment)
+	s.Require().Len(deployment.Spec.Template.Spec.Containers, 1)
+
+	values := map[string]string{}
+	secrets := map[string]string{}
+	for _, env := range deployment.Spec.Template.Spec.Containers[0].Env {
+		_, seen := values[env.Name]
+		_, seenSecret := secrets[env.Name]
+		s.False(seen || seenSecret, "%s is set twice", env.Name)
+
+		if env.ValueFrom != nil {
+			secrets[env.Name] = env.ValueFrom.SecretKeyRef.Name + "/" + env.ValueFrom.SecretKeyRef.Key
+		} else {
+			values[env.Name] = env.Value
+		}
+	}
+	return &deployment, values, secrets
+}
+
+// The addresses of the other services come from their own values.
+func (s *voxel51ApiTemplateTest) TestServiceAddresses() {
+	_, values, _ := s.envOf(map[string]string{
+		"teamsAppSettings.dnsName":                            "app.example.com",
+		"apiSettings.service.name":                            "the-api",
+		"apiSettings.service.port":                            "8000",
+		"apiSettings.env.FIFTYONE_DISABLED_OPERATORS":         "@acme/*",
+		"apiSettings.env.FIFTYONE_DEFAULT_DATASET_PERMISSION": "NO_ACCESS",
+	})
+
+	s.Equal("http://the-api:8000/graphql/v1", values["V51_MANAGEMENT_GRAPHQL_URL"])
+	s.Equal("https://app.example.com", values["V51_APP_URL"])
+	s.Equal(
+		fmt.Sprintf("redis://%s-fiftyone-mq-redis.fiftyone-teams.svc.cluster.local:6379/0", s.releaseName),
+		values["V51_ACTIVITY_REDIS_URL"],
+	)
+	// The operator blocklist and the default permission of `teams-api`.
+	s.Equal("@acme/*", values["FIFTYONE_DISABLED_OPERATORS"])
+	s.Equal("NO_ACCESS", values["FIFTYONE_DEFAULT_DATASET_PERMISSION"])
+}
+
+// Nothing is published to the queue when Activity is off, and no app address
+// is invented when the chart does not know one.
+func (s *voxel51ApiTemplateTest) TestServiceAddressesUnset() {
+	_, values, _ := s.envOf(map[string]string{
+		"activitySettings.enabled": "false",
+	})
+
+	s.NotContains(values, "V51_ACTIVITY_REDIS_URL")
+	s.NotContains(values, "V51_APP_URL")
+	s.NotContains(values, "FIFTYONE_DISABLED_OPERATORS")
+	s.NotContains(values, "FIFTYONE_DEFAULT_DATASET_PERMISSION")
+}
+
+// A variable named in `env` or `secretEnv` replaces the one of the chart
+// rather than being set twice.
+func (s *voxel51ApiTemplateTest) TestEnvOverridesChartValues() {
+	_, values, secrets := s.envOf(map[string]string{
+		"teamsAppSettings.dnsName":                                       "app.example.com",
+		"apiSettings.env.FIFTYONE_DISABLED_OPERATORS":                    "@acme/*",
+		"voxel51ApiSettings.env.V51_APP_URL":                             "https://other.example.com",
+		"voxel51ApiSettings.env.V51_MANAGEMENT_GRAPHQL_URL":              "http://elsewhere/graphql/v1",
+		"voxel51ApiSettings.env.FIFTYONE_DISABLED_OPERATORS":             "@other/*",
+		"voxel51ApiSettings.secretEnv.V51_ACTIVITY_REDIS_URL.secretName": "queue",
+		"voxel51ApiSettings.secretEnv.V51_ACTIVITY_REDIS_URL.secretKey":  "url",
+		"voxel51ApiSettings.postgres.secretName":                         "pg",
+		"voxel51ApiSettings.postgres.secretKey":                          "uri",
+		"voxel51ApiSettings.secretEnv.V51_POSTGRES_URI.secretName":       "other-pg",
+		"voxel51ApiSettings.secretEnv.V51_POSTGRES_URI.secretKey":        "dsn",
+	})
+
+	s.Equal("https://other.example.com", values["V51_APP_URL"])
+	s.Equal("http://elsewhere/graphql/v1", values["V51_MANAGEMENT_GRAPHQL_URL"])
+	s.Equal("@other/*", values["FIFTYONE_DISABLED_OPERATORS"])
+	s.Equal("queue/url", secrets["V51_ACTIVITY_REDIS_URL"])
+	s.Equal("other-pg/dsn", secrets["V51_POSTGRES_URI"])
+}
+
+// PostgreSQL and the shared Redis are off until a Secret is named, and read
+// only from a Secret.
+func (s *voxel51ApiTemplateTest) TestPostgresAndRedis() {
+	_, values, secrets := s.envOf(map[string]string{})
+	s.NotContains(secrets, "V51_POSTGRES_URI")
+	s.NotContains(values, "V51_POSTGRES_MAX_CONNS")
+	s.NotContains(secrets, "V51_REDIS_URL")
+
+	_, values, secrets = s.envOf(map[string]string{
+		"voxel51ApiSettings.postgres.secretName": "pg",
+		"voxel51ApiSettings.postgres.secretKey":  "uri",
+		"voxel51ApiSettings.postgres.maxConns":   "8",
+		"voxel51ApiSettings.redis.secretName":    "cache",
+		"voxel51ApiSettings.redis.secretKey":     "url",
+	})
+	s.Equal("pg/uri", secrets["V51_POSTGRES_URI"])
+	s.Equal("8", values["V51_POSTGRES_MAX_CONNS"])
+	s.Equal("cache/url", secrets["V51_REDIS_URL"])
+
+	for _, name := range []string{"postgres", "redis"} {
+		_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: map[string]string{
+			"voxel51ApiSettings.enabled":                          "true",
+			fmt.Sprintf("voxel51ApiSettings.%s.secretName", name): "a-secret",
+		}}, s.chartPath, s.releaseName, []string{"templates/voxel51-api-deployment.yaml"})
+		s.ErrorContains(err, fmt.Sprintf("voxel51ApiSettings.%s.secretName is set without", name))
+	}
+}
+
+// A pod is given the time its own shutdown takes.
+func (s *voxel51ApiTemplateTest) TestShutdown() {
+	deployment, values, _ := s.envOf(map[string]string{})
+	s.Equal(int64(60), *deployment.Spec.Template.Spec.TerminationGracePeriodSeconds)
+	s.Equal("10", values["V51_SHUTDOWN_DELAY_SECONDS"])
+	s.Equal("40", values["V51_SHUTDOWN_TIMEOUT_SECONDS"])
+
+	deployment, values, _ = s.envOf(map[string]string{
+		"voxel51ApiSettings.shutdown.delaySeconds":         "0",
+		"voxel51ApiSettings.shutdown.timeoutSeconds":       "25",
+		"voxel51ApiSettings.terminationGracePeriodSeconds": "25",
+	})
+	s.Equal(int64(25), *deployment.Spec.Template.Spec.TerminationGracePeriodSeconds)
+	s.Equal("0", values["V51_SHUTDOWN_DELAY_SECONDS"])
+	s.Equal("25", values["V51_SHUTDOWN_TIMEOUT_SECONDS"])
+
+	_, err := helm.RenderTemplateE(s.T(), &helm.Options{SetValues: map[string]string{
+		"voxel51ApiSettings.enabled":                       "true",
+		"voxel51ApiSettings.terminationGracePeriodSeconds": "30",
+	}}, s.chartPath, s.releaseName, []string{"templates/voxel51-api-deployment.yaml"})
+	s.ErrorContains(err, "terminationGracePeriodSeconds must be at least")
+}
+
 // Constraints without a label selector select the pods of the deployment.
 func (s *voxel51ApiTemplateTest) TestTopologySpreadConstraints() {
 	options := &helm.Options{SetValues: map[string]string{

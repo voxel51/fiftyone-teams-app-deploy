@@ -1255,7 +1255,7 @@ If pods show unhealthy states (e.g., `0/1`, `CrashLoopBackOff`, `Pending`):
 | voxel51ApiSettings.affinity | object | `{}` | Affinity and anti-affinity for `voxel51-api`. [Reference][affinity]. |
 | voxel51ApiSettings.deploymentAnnotations | object | `{}` | Annotations for the `voxel51-api` deployment. [Reference][annotations]. |
 | voxel51ApiSettings.enabled | bool | `false` | Controls whether the `voxel51-api` Deployment and Service are rendered, and whether the chart managed ingress routes `/api/v1` to it. Off by default. |
-| voxel51ApiSettings.env | object | `{"V51_LOG_LEVEL":"info","V51_QUOTAS_MODE":"off","V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS":"1","V51_STORAGE_REGISTERED_ROOTS":"1","V51_TASKS_MODE":"direct","V51_TENANCY_MODE":"static"}` | Non-sensitive environment variables for the `voxel51-api` containers. The database, its name, the auth secret, the encryption key and the CAS address are set by the chart from the values `teams-api` uses. |
+| voxel51ApiSettings.env | object | `{"V51_LOG_LEVEL":"info","V51_QUOTAS_MODE":"off","V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS":"1","V51_STORAGE_REGISTERED_ROOTS":"1","V51_TASKS_MODE":"direct","V51_TENANCY_MODE":"static"}` | Non-sensitive environment variables for the `voxel51-api` containers. The database, its name, the auth secret, the encryption key and the addresses of CAS, `teams-api` (`V51_MANAGEMENT_GRAPHQL_URL`), the app (`V51_APP_URL`) and the queue of Activity (`V51_ACTIVITY_REDIS_URL`) are set by the chart from the values of those services. A variable named here replaces the one the chart would set. |
 | voxel51ApiSettings.env.V51_LOG_LEVEL | string | `"info"` | Log level of `voxel51-api`: `debug`, `info`, `warn` or `error`. |
 | voxel51ApiSettings.env.V51_QUOTAS_MODE | string | `"off"` | Plan quotas. `off` outside FiftyOne Cloud. |
 | voxel51ApiSettings.env.V51_STORAGE_MANAGED_ROOT_FROM_SETTINGS | string | `"1"` | Take the managed storage root, where the SDK and the CLI upload local media, from the organization's settings in the app. |
@@ -1279,9 +1279,14 @@ If pods show unhealthy states (e.g., `0/1`, `CrashLoopBackOff`, `Pending`):
 | voxel51ApiSettings.podDisruptionBudget.enabled | bool | `false` | Whether a pod disruption budget is enabled for `voxel51-api`. |
 | voxel51ApiSettings.podDisruptionBudget.minAvailable | string | `nil` | Sets the minimum available or maximum unavailable replicas for the deployment object. Either integers or percentages supported. `maxUnavailable` is also supported, however, only one setting can be used at a time. If both are set, `minAvailable` will be preferred. |
 | voxel51ApiSettings.podSecurityContext | object | `{"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security attributes and common container settings for `voxel51-api`. [Reference][security-context]. |
+| voxel51ApiSettings.postgres.maxConns | int | `20` | Most connections each `voxel51-api` pod opens to PostgreSQL. Keep `replicaCount` times this under the connection limit of the server. |
+| voxel51ApiSettings.postgres.secretKey | string | `""` | Key of `voxel51ApiSettings.postgres.secretName` that holds the PostgreSQL connection URI (`postgres://user:password@host:5432/db`). |
+| voxel51ApiSettings.postgres.secretName | string | `""` | Name of an existing Secret with the connection URI of a PostgreSQL server for datasets created with `backend: postgres`. The chart does not install PostgreSQL. Empty: such datasets cannot be created, and every dataset is stored in MongoDB. |
 | voxel51ApiSettings.readiness.failureThreshold | int | `3` | Number of times to retry the readiness probe for `voxel51-api`. [Reference][probes]. |
 | voxel51ApiSettings.readiness.periodSeconds | int | `10` | How often (in seconds) to perform the readiness probe for `voxel51-api`. [Reference][probes]. |
 | voxel51ApiSettings.readiness.timeoutSeconds | int | `5` | Number of seconds after which the readiness probe times out for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.redis.secretKey | string | `""` | Key of `voxel51ApiSettings.redis.secretName` that holds the Redis URL (`redis://` or `rediss://`). |
+| voxel51ApiSettings.redis.secretName | string | `""` | Name of an existing Secret with the URL of a Redis that the `voxel51-api` pods share for rate limits and idempotency keys. Empty: each pod keeps its own, so a limit is per pod. Not the queue of `fiftyoneMq`: that one must never evict, and this one is a cache. |
 | voxel51ApiSettings.replicaCount | int | `2` | Number of pods in the `voxel51-api` deployment's ReplicaSet. [Reference][deployment]. |
 | voxel51ApiSettings.resources | object | `{"limits":{"memory":"1Gi"},"requests":{"cpu":"250m","memory":"256Mi"}}` | Container resource requests and limits for `voxel51-api`. [Reference][resources]. |
 | voxel51ApiSettings.secretEnv | object | `{}` | Secret variables to be passed to the `voxel51-api` containers. |
@@ -1292,9 +1297,12 @@ If pods show unhealthy states (e.g., `0/1`, `CrashLoopBackOff`, `Pending`):
 | voxel51ApiSettings.service.nodePort | int | `nil` | Service nodePort set only when `voxel51ApiSettings.service.type: NodePort` for `voxel51-api`. |
 | voxel51ApiSettings.service.port | int | `80` | Service port. |
 | voxel51ApiSettings.service.type | string | `"ClusterIP"` | Service type for `voxel51-api`. [Reference][service-type]. |
+| voxel51ApiSettings.shutdown.delaySeconds | int | `10` | Seconds a `voxel51-api` pod keeps serving after it is told to stop, while the ingress takes it out of rotation. |
+| voxel51ApiSettings.shutdown.timeoutSeconds | int | `40` | Seconds the requests in flight get to finish after that. |
 | voxel51ApiSettings.startup.failureThreshold | int | `30` | Number of times to retry the startup probe for `voxel51-api`. [Reference][probes]. |
 | voxel51ApiSettings.startup.periodSeconds | int | `2` | How often (in seconds) to perform the startup probe for `voxel51-api`. [Reference][probes]. |
 | voxel51ApiSettings.startup.timeoutSeconds | int | `5` | Number of seconds after which the startup probe times out for `voxel51-api`. [Reference][probes]. |
+| voxel51ApiSettings.terminationGracePeriodSeconds | int | `60` | Seconds the kubelet waits for a `voxel51-api` pod to stop. At least `shutdown.delaySeconds` plus `shutdown.timeoutSeconds`. |
 | voxel51ApiSettings.tolerations | list | `[]` | Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations]. |
 | voxel51ApiSettings.topologySpreadConstraints | list | `[]` | Control how Pods are spread across your distributed footprint. Label selectors will be defaulted to those of the `voxel51-api` deployment. [Reference][topology-spread-constraints]. |
 | voxel51ApiSettings.updateStrategy | object | `{"type":"RollingUpdate"}` | The strategy used to replace old pods with new ones for `voxel51-api`. [Reference][upgrade-strategies]. |

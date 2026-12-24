@@ -4808,7 +4808,7 @@
           "type": "boolean"
         },
         "env": {
-          "description": "Non-sensitive environment variables for the `voxel51-api` containers.\nThe database, its name, the auth secret, the encryption key and the CAS\naddress are set by the chart from the values `teams-api` uses.",
+          "description": "Non-sensitive environment variables for the `voxel51-api` containers.\nThe database, its name, the auth secret, the encryption key and the\naddresses of CAS, `teams-api` (`V51_MANAGEMENT_GRAPHQL_URL`), the app\n(`V51_APP_URL`) and the queue of Activity (`V51_ACTIVITY_REDIS_URL`) are\nset by the chart from the values of those services. A variable named\nhere replaces the one the chart would set.",
           "properties": {
             "V51_LOG_LEVEL": {
               "default": "info",
@@ -5024,6 +5024,32 @@
           "title": "podSecurityContext",
           "type": "object"
         },
+        "postgres": {
+          "properties": {
+            "maxConns": {
+              "default": 20,
+              "description": "Most connections each `voxel51-api` pod opens to PostgreSQL. Keep\n`replicaCount` times this under the connection limit of the server.",
+              "minimum": 1,
+              "title": "maxConns",
+              "type": "integer"
+            },
+            "secretKey": {
+              "default": "",
+              "description": "Key of `voxel51ApiSettings.postgres.secretName` that holds the\nPostgreSQL connection URI (`postgres://user:password",
+              "title": "secretKey",
+              "type": "string"
+            },
+            "secretName": {
+              "default": "",
+              "description": "Name of an existing Secret with the connection URI of a PostgreSQL\nserver for datasets created with `backend: postgres`.\nThe chart does not install PostgreSQL. Empty: such datasets cannot be\ncreated, and every dataset is stored in MongoDB.",
+              "title": "secretName",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "postgres",
+          "type": "object"
+        },
         "readiness": {
           "properties": {
             "failureThreshold": {
@@ -5047,6 +5073,25 @@
           },
           "required": [],
           "title": "readiness",
+          "type": "object"
+        },
+        "redis": {
+          "properties": {
+            "secretKey": {
+              "default": "",
+              "description": "Key of `voxel51ApiSettings.redis.secretName` that holds the Redis\nURL (`redis://` or `rediss://`).",
+              "title": "secretKey",
+              "type": "string"
+            },
+            "secretName": {
+              "default": "",
+              "description": "Name of an existing Secret with the URL of a Redis that the\n`voxel51-api` pods share for rate limits and idempotency keys. Empty:\neach pod keeps its own, so a limit is per pod. Not the queue of\n`fiftyoneMq`: that one must never evict, and this one is a cache.",
+              "title": "secretName",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "redis",
           "type": "object"
         },
         "replicaCount": {
@@ -5183,6 +5228,27 @@
           "title": "service",
           "type": "object"
         },
+        "shutdown": {
+          "properties": {
+            "delaySeconds": {
+              "default": 10,
+              "description": "Seconds a `voxel51-api` pod keeps serving after it is told to stop,\nwhile the ingress takes it out of rotation.",
+              "minimum": 0,
+              "title": "delaySeconds",
+              "type": "integer"
+            },
+            "timeoutSeconds": {
+              "default": 40,
+              "description": "Seconds the requests in flight get to finish after that.",
+              "minimum": 1,
+              "title": "timeoutSeconds",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "shutdown",
+          "type": "object"
+        },
         "startup": {
           "properties": {
             "failureThreshold": {
@@ -5207,6 +5273,13 @@
           "required": [],
           "title": "startup",
           "type": "object"
+        },
+        "terminationGracePeriodSeconds": {
+          "default": 60,
+          "description": "Seconds the kubelet waits for a `voxel51-api` pod to stop. At least\n`shutdown.delaySeconds` plus `shutdown.timeoutSeconds`.",
+          "minimum": 1,
+          "title": "terminationGracePeriodSeconds",
+          "type": "integer"
         },
         "tolerations": {
           "description": "Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations].",

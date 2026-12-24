@@ -2012,8 +2012,11 @@ voxel51ApiSettings:
   # -- Annotations for the `voxel51-api` deployment. [Reference][annotations].
   deploymentAnnotations: {}
   # -- Non-sensitive environment variables for the `voxel51-api` containers.
-  # The database, its name, the auth secret, the encryption key and the CAS
-  # address are set by the chart from the values `teams-api` uses.
+  # The database, its name, the auth secret, the encryption key and the
+  # addresses of CAS, `teams-api` (`V51_MANAGEMENT_GRAPHQL_URL`), the app
+  # (`V51_APP_URL`) and the queue of Activity (`V51_ACTIVITY_REDIS_URL`) are
+  # set by the chart from the values of those services. A variable named
+  # here replaces the one the chart would set.
   env:
     # -- Log level of `voxel51-api`: `debug`, `info`, `warn` or `error`.
     V51_LOG_LEVEL: info
@@ -2091,6 +2094,22 @@ voxel51ApiSettings:
     # If both are set, `minAvailable` will be preferred.
     minAvailable:
     # maxUnavailable: ""
+  postgres:
+    # @schema
+    # minimum: 1
+    # type: integer
+    # @schema
+    # -- Most connections each `voxel51-api` pod opens to PostgreSQL. Keep
+    # `replicaCount` times this under the connection limit of the server.
+    maxConns: 20
+    # -- Key of `voxel51ApiSettings.postgres.secretName` that holds the
+    # PostgreSQL connection URI (`postgres://user:password@host:5432/db`).
+    secretKey: ""
+    # -- Name of an existing Secret with the connection URI of a PostgreSQL
+    # server for datasets created with `backend: postgres`.
+    # The chart does not install PostgreSQL. Empty: such datasets cannot be
+    # created, and every dataset is stored in MongoDB.
+    secretName: ""
   # -- Pod-level security attributes and common container settings for `voxel51-api`.
   # [Reference][security-context].
   podSecurityContext:
@@ -2105,6 +2124,15 @@ voxel51ApiSettings:
     periodSeconds: 10
     # -- Number of seconds after which the readiness probe times out for `voxel51-api`. [Reference][probes].
     timeoutSeconds: 5
+  redis:
+    # -- Key of `voxel51ApiSettings.redis.secretName` that holds the Redis
+    # URL (`redis://` or `rediss://`).
+    secretKey: ""
+    # -- Name of an existing Secret with the URL of a Redis that the
+    # `voxel51-api` pods share for rate limits and idempotency keys. Empty:
+    # each pod keeps its own, so a limit is per pod. Not the queue of
+    # `fiftyoneMq`: that one must never evict, and this one is a cache.
+    secretName: ""
   # @schema
   # minimum: 1
   # type: integer
@@ -2125,6 +2153,20 @@ voxel51ApiSettings:
     capabilities:
       drop:
         - ALL
+  shutdown:
+    # @schema
+    # minimum: 0
+    # type: integer
+    # @schema
+    # -- Seconds a `voxel51-api` pod keeps serving after it is told to stop,
+    # while the ingress takes it out of rotation.
+    delaySeconds: 10
+    # @schema
+    # minimum: 1
+    # type: integer
+    # @schema
+    # -- Seconds the requests in flight get to finish after that.
+    timeoutSeconds: 40
   startup:
     # -- Number of times to retry the startup probe for `voxel51-api`. [Reference][probes].
     failureThreshold: 30
@@ -2148,6 +2190,13 @@ voxel51ApiSettings:
     port: 80
     # -- Service type for `voxel51-api`. [Reference][service-type].
     type: ClusterIP
+  # @schema
+  # minimum: 1
+  # type: integer
+  # @schema
+  # -- Seconds the kubelet waits for a `voxel51-api` pod to stop. At least
+  # `shutdown.delaySeconds` plus `shutdown.timeoutSeconds`.
+  terminationGracePeriodSeconds: 60
   # -- Allow the k8s scheduler to schedule `voxel51-api` pods with matching taints. [Reference][taints-and-tolerations].
   tolerations: []
   # -- Control how Pods are spread across your distributed footprint.
