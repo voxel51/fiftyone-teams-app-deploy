@@ -542,7 +542,7 @@ delegatedOperatorDeployments:
     teamsDoCpuDefault:
       image:
         repository: <YOUR_CONTAINER_REGISTRY>/fiftyone-cv-full-custom
-        tag: v2.27.1
+        tag: v2.28.0
 ```
 
 For all the recommended FiftyOne Enterprise configurations, see
