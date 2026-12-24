@@ -31,7 +31,7 @@ services:
       CAS_OAUTH_RESOURCE: ${CAS_OAUTH_RESOURCE:-${BASE_URL}/api/proxy/fiftyone-teams}
 
   teams-plugins:
-    image: voxel51/fiftyone-app-torch:v2.27.0
+    image: voxel51/fiftyone-app-torch:v2.27.1
     environment:
       API_URL: ${API_URL}
       FIFTYONE_AUTH_SECRET: ${FIFTYONE_AUTH_SECRET}
@@ -81,7 +81,7 @@ services:
       - plugins-vol:/opt/plugins:ro
 
   teams-plugins-telemetry:
-    image: voxel51/telemetry-sidecar:v2.27.0
+    image: voxel51/telemetry-sidecar:v2.27.1
     pid: "service:teams-plugins"
     user: "1000:1000"
     cap_drop:
