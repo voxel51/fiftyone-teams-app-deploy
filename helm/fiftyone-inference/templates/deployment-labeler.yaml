@@ -1,0 +1,84 @@
+---
+{{- if include "inference.labeler.enabled" . }}
+{{- $env := include "inference.labeler.env" . | fromJson }}
+{{- /* Values in labeler.env win */}}
+{{- $env = merge (deepCopy (.Values.labeler.env | default dict)) $env }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "inference.name" . }}-labeler
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "inference.chartLabels" . | nindent 4 }}
+    {{- include "inference.labeler.selectorLabels" . | nindent 4 }}
+spec:
+  # A job lives in the memory of the pod that took it
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "inference.labeler.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.sharedToken.value }}
+      annotations:
+        checksum/token: {{ . | trim | sha256sum }}
+      {{- end }}
+      labels:
+        {{- include "inference.chartLabels" . | nindent 8 }}
+        {{- include "inference.labeler.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "inference.podSettings" . | nindent 6 }}
+      # The 5 s preStop, the 150 s drain of the jobs in flight, the 10 s linger
+      # and 15 s more
+      terminationGracePeriodSeconds: 180
+      containers:
+        - name: labeler
+          image: "{{ .Values.labeler.image.repository }}:{{ .Values.labeler.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- range $name, $value := $env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            # Sent as the bearer to the inference service, as the engine config
+            # names no key of its own, and the bearer its callers must send
+            # (LABELER_AUTH_MODE shared-token)
+            - name: FIFTYONE_INFERENCE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "inference.tokenSecret" . }}
+                  key: token
+          {{- with .Values.labeler.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- include "inference.securityContext" . | nindent 10 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # Up to 5 minutes to start. A cold node took 30s, and the liveness
+          # probe alone restarted it.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+{{- end }}

@@ -1,0 +1,16 @@
+---
+# Inference integration tests: development images, and host ports for the
+# calls the tests make. The tests set the image variables.
+services:
+  model-server:
+    image: ${MODEL_SERVER_IMAGE:?MODEL_SERVER_IMAGE is required}
+  inference:
+    image: ${INFERENCE_IMAGE:?INFERENCE_IMAGE is required}
+    ports:
+      - 127.0.0.1:${INFERENCE_TEST_PORT:-8090}:8080
+  inference-labeler:
+    image: ${LABELER_IMAGE:?LABELER_IMAGE is required}
+    ports:
+      - 127.0.0.1:${LABELER_TEST_PORT:-8092}:8080
+  inference-labeler-runs:
+    image: ${LABELER_IMAGE:?LABELER_IMAGE is required}
