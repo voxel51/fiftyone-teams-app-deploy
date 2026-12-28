@@ -69,6 +69,7 @@ regarding FiftyOne Enterprise.
   - [Telemetry](#telemetry)
   - [Activity Analytics](#activity-analytics)
   - [Snapshot Archival](#snapshot-archival)
+  - [Delegated Operation Log Archival](#delegated-operation-log-archival)
   - [Static Banner Configuration](#static-banner-configuration)
   - [Storage Credentials and `FIFTYONE_ENCRYPTION_KEY`](#storage-credentials-and-fiftyone_encryption_key)
   - [Terms of Service, Privacy, and Imprint URLs](#terms-of-service-privacy-and-imprint-urls)
@@ -658,6 +659,17 @@ Please refer to the
 [snapshot archival configuration documentation](./docs/configuring-snapshot-archival.md)
 for configuring snapshot archival.
 
+### Delegated Operation Log Archival
+
+Delegated operation run logs are stored in MongoDB. After
+`FIFTYONE_DO_LOG_RETENTION_DAYS` (default `30`), `teams-api` archives them to
+the cloud storage path in `FIFTYONE_DO_LOG_BUCKET_PATH`, or deletes them when
+it is unset.
+
+Please refer to the
+[delegated operation log archival documentation](./docs/configuring-do-log-archival.md)
+for configuring log archival.
+
 ### Static Banner Configuration
 
 FiftyOne Enterprise v2.6 introduces the ability to add a static banner to the
@@ -846,6 +858,8 @@ If containers show unhealthy states (e.g., `Restarting`, `Exited`):
 | `FIFTYONE_DO_EXPIRATION_DAYS`                | Deprecated use `FIFTYONE_DO_LEGACY_EXPIRATION_MINUTES` instead. The amount of time in days that an unmonitored delegated operation can run before being automatically terminated. Default is 1 day.                                                                            | No                        |
 | `FIFTYONE_DO_EXPIRATION_MINUTES`             | The amount of time in minutes that a monitored delegated operation can run without reporting its status before being automatically terminated. If your executor was launched with the `-m` argument or is push based, then it is monitored. Default is 30 minutes.             | No                        |
 | `FIFTYONE_DO_LEGACY_EXPIRATION_MINUTES`      | The amount of time in minutes that an unmonitored delegated operation can run before being automatically terminated. Default is `FIFTYONE_DO_EXPIRATION_DAYS` converted to minutes. If this field is provided it will override `FIFTYONE_DO_EXPIRATION_DAYS`.                  | No                        |
+| `FIFTYONE_DO_LOG_BUCKET_PATH`                | Cloud storage path that `teams-api` archives delegated operation logs to once they are older than `FIFTYONE_DO_LOG_RETENTION_DAYS`. When unset, those logs are deleted. See [log archival](./docs/configuring-do-log-archival.md).                                             | No                        |
+| `FIFTYONE_DO_LOG_RETENTION_DAYS`             | The number of days delegated operation logs are kept in MongoDB before `teams-api` archives them to `FIFTYONE_DO_LOG_BUCKET_PATH`, or deletes them when it is unset. Default is `30`.                                                                                          | No                        |
 | `FIFTYONE_ENCRYPTION_KEY`                    | Used to encrypt storage credentials in MongoDB                                                                                                                                                                                                                                 | Yes                       |
 | `FIFTYONE_ENV`                               | GraphQL verbosity for the `fiftyone-teams-api` service; `production` will not log every GraphQL query, any other value will                                                                                                                                                    | No                        |
 | `FIFTYONE_LOGGING_FORMAT`                    | The format to use for log messages; `json` or `text`. The default is `text`.                                                                                                                                                                                                   | No                        |

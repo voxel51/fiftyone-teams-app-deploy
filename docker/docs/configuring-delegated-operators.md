@@ -46,11 +46,10 @@ with `compose.yaml` and one of the three plugin configurations.
 > [Scaling teams-do with telemetry](./configuring-telemetry.md#scaling-teams-do-with-telemetry)
 > for the slot/profile reference and the rationale.
 
-Optionally, delegated operation run logs may be uploaded to a
-network-mounted file system or cloud storage path.
-Logs are uploaded in the format
-`<configured_path>/do_logs/<YYYY>/<MM>/<DD>/<RUN_ID>.log`.
-Set `FIFTYONE_DELEGATED_OPERATION_LOG_PATH` to `configured_path`.
+Delegated operation run logs are stored in MongoDB and archived by
+`teams-api`. To keep logs after the retention period, see
+[Configuring Delegated Operation Log Archival](./configuring-do-log-archival.md).
+`FIFTYONE_DELEGATED_OPERATION_LOG_PATH` has no effect since v2.19.
 
 To use plugins with custom dependencies, build and use
 [Custom Plugins Images](../../docs/custom-plugins.md).
