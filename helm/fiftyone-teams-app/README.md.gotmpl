@@ -640,8 +640,9 @@ for configuring snapshot archival.
 
 Delegated operation run logs are stored in MongoDB. After
 `apiSettings.env.FIFTYONE_DO_LOG_RETENTION_DAYS` (default `30`), `teams-api`
-archives them to the cloud storage path in
-`apiSettings.env.FIFTYONE_DO_LOG_BUCKET_PATH`, or deletes them when it is unset.
+archives them under the managed storage root (since v2.28), or deletes them
+when there is none. `apiSettings.env.FIFTYONE_DO_LOG_BUCKET_PATH` is deprecated,
+and takes precedence when set.
 
 Please refer to the
 [delegated operation log archival documentation](https://github.com/voxel51/fiftyone-teams-app-deploy/blob/main/helm/docs/configuring-do-log-archival.md)

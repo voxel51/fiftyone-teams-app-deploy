@@ -20,34 +20,58 @@ App shows them while the run is in progress and after it finishes.
 
 `teams-api` checks once a day for runs whose logs are older than
 `FIFTYONE_DO_LOG_RETENTION_DAYS` (default `30`), and removes those logs from
-MongoDB:
+MongoDB. The logs of each run are first archived to one file, where the date
+is the day it was archived:
 
-- When `FIFTYONE_DO_LOG_BUCKET_PATH` is set, the logs of each run are first
-  archived to one file,
-  `<FIFTYONE_DO_LOG_BUCKET_PATH>/<YYYY>/<MM>/<DD>/<RUN_ID>.log`, where the
-  date is the day it was archived. The App keeps showing archived logs, and
-  offers them for download.
-- When it is not set, the logs are deleted, and the App no longer shows them.
+- **Since v2.28:** under the
+  [managed storage root](https://docs.voxel51.com/enterprise/installation.html#managed-storage-root),
+  at `<ROOT>/do_logs/<YYYY>/<MM>/<DD>/<RUN_ID>.log`. If
+  `FIFTYONE_DO_LOG_BUCKET_PATH` is set, it takes precedence (deprecated, see
+  below).
+- **Before v2.28:** only when `FIFTYONE_DO_LOG_BUCKET_PATH` is set, at
+  `<FIFTYONE_DO_LOG_BUCKET_PATH>/<YYYY>/<MM>/<DD>/<RUN_ID>.log`.
+
+The App keeps showing archived logs, and offers them for download. With no
+archive location, the logs are deleted, and the App no longer shows them.
+Logs are archived only to cloud storage (for example `s3://`, `gs://` or
+Azure). When the location is a local path, `teams-api` logs an error and
+keeps the logs in MongoDB.
 
 `FIFTYONE_DELEGATED_OPERATION_LOG_PATH`, set on delegated operators before
 v2.19, has no effect and can be removed.
 
-| Variable                         | Set on      | Default | Description                                                                         |
-| -------------------------------- | ----------- | ------- | ----------------------------------------------------------------------------------- |
-| `FIFTYONE_DO_LOG_BUCKET_PATH`    | `teams-api` | unset   | Cloud storage path to archive logs to, for example `gs://my-voxel51-bucket/do-logs` |
-| `FIFTYONE_DO_LOG_RETENTION_DAYS` | `teams-api` | `30`    | Days logs are kept in MongoDB before they are archived or deleted                   |
+| Variable                         | Set on      | Default | Description                                                                                                 |
+| -------------------------------- | ----------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `FIFTYONE_DO_LOG_RETENTION_DAYS` | `teams-api` | `30`    | Days logs are kept in MongoDB before they are archived or deleted                                           |
+| `FIFTYONE_DO_LOG_BUCKET_PATH`    | `teams-api` | unset   | Deprecated since v2.28. Cloud storage path to archive logs to, for example `gs://my-voxel51-bucket/do-logs` |
 
-## Archiving to a cloud storage folder
+## Archiving under the managed storage root (v2.28 and later)
 
-- In `values.yaml`, set the cloud storage path (for example
-    `gs://my-voxel51-bucket/do-logs`) in
-  - `apiSettings.env.FIFTYONE_DO_LOG_BUCKET_PATH`
+Configure a cloud managed storage root:
+
+- In **Settings > Infrastructure > Storage**, an admin enters the managed
+  storage root, or
+- in `values.yaml`, set `apiSettings.env.FIFTYONE_MANAGED_STORAGE_ROOT`. The
+  Storage page then shows the root as read-only.
+
+Then:
+
 - Optionally, change how long logs are kept in MongoDB in
-  - `apiSettings.env.FIFTYONE_DO_LOG_RETENTION_DAYS`
+  `apiSettings.env.FIFTYONE_DO_LOG_RETENTION_DAYS`.
 - Ensure the
-    [cloud credentials](https://docs.voxel51.com/enterprise/installation.html#cloud-credentials)
-    loaded in the `teams-api` deployment can write to this path, and
-    can create signed URLs for it so that users can download archived logs.
+  [cloud credentials](https://docs.voxel51.com/enterprise/installation.html#cloud-credentials)
+  loaded in the `teams-api` deployment can write under the root, and can create
+  signed URLs for it so that users can download archived logs.
+
+## Archiving to a bucket path (deprecated)
+
+Before v2.28, `FIFTYONE_DO_LOG_BUCKET_PATH` is the only way to archive logs.
+Since v2.28 it still works and takes precedence over the managed storage
+root, but it is deprecated and will be removed in a future release.
+While it is set, `teams-api` logs a deprecation warning the first time it
+archives logs after starting.
+
+Set it in `apiSettings.env`:
 
 ```yaml
 apiSettings:
@@ -55,3 +79,5 @@ apiSettings:
     FIFTYONE_DO_LOG_BUCKET_PATH: gs://my-voxel51-bucket/do-logs
     FIFTYONE_DO_LOG_RETENTION_DAYS: 30
 ```
+
+The same cloud credential requirements apply to this path.

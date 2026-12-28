@@ -157,17 +157,19 @@ apiSettings:
     # @schema
     # type: ["string", "null"]
     # @schema
-    # -- (string) Cloud storage path (for example `gs://my-bucket/do-logs` or `s3://my-bucket/do-logs`)
+    # -- (string) Deprecated since v2.28; configure a managed storage root instead.
+    # Cloud storage path (for example `gs://my-bucket/do-logs` or `s3://my-bucket/do-logs`)
     # that `teams-api` archives delegated operation logs to once they are older than `FIFTYONE_DO_LOG_RETENTION_DAYS`.
+    # When set, it takes precedence over the managed storage root for logs.
     # The `teams-api` cloud credentials need write access to it.
-    # When unset, logs older than `FIFTYONE_DO_LOG_RETENTION_DAYS` are deleted without being archived.
     # See [Configuring Delegated Operation Log Archival](../docs/configuring-do-log-archival.md).
     FIFTYONE_DO_LOG_BUCKET_PATH:
     # @schema
     # type: ["integer", "null"]
     # @schema
     # -- (int) The number of days delegated operation logs are kept in MongoDB before
-    # `teams-api` archives them to `FIFTYONE_DO_LOG_BUCKET_PATH`, or deletes them when it is unset.
+    # `teams-api` archives them under the managed storage root (or `FIFTYONE_DO_LOG_BUCKET_PATH`),
+    # or deletes them when neither is configured.
     # When unset, `30`.
     FIFTYONE_DO_LOG_RETENTION_DAYS:
     # -- (int) The number of seconds to wait for service orchestrator pods to start passing their healthchecks before marking the service with an Error state.
@@ -832,7 +834,7 @@ delegatedOperatorDeployments:
     # Environment Variables are passed to the delegated-operator-executor containers.
     env:
       # -- Deprecated, no effect since v2.19. Delegated operation logs are stored in MongoDB
-      # and archived by `teams-api`; set `apiSettings.env.FIFTYONE_DO_LOG_BUCKET_PATH` instead.
+      # and archived by `teams-api` under the managed storage root.
       # See [Configuring Delegated Operation Log Archival](../docs/configuring-do-log-archival.md).
       FIFTYONE_DELEGATED_OPERATION_LOG_PATH: ""
       # @schema
@@ -1085,7 +1087,7 @@ delegatedOperatorJobTemplates:
     # Environment Variables are passed to the delegated-operator-executor containers.
     env:
       # -- Deprecated, no effect since v2.19. Delegated operation logs are stored in MongoDB
-      # and archived by `teams-api`; set `apiSettings.env.FIFTYONE_DO_LOG_BUCKET_PATH` instead.
+      # and archived by `teams-api` under the managed storage root.
       # See [Configuring Delegated Operation Log Archival](../docs/configuring-do-log-archival.md).
       FIFTYONE_DELEGATED_OPERATION_LOG_PATH: ""
       # @schema
