@@ -19,6 +19,7 @@
 - [Upgrading From Previous Versions](#upgrading-from-previous-versions)
   - [A Note On Database Migrations](#a-note-on-database-migrations)
   - [From FiftyOne Enterprise Version 2.0.0 and Later](#from-fiftyone-enterprise-version-200-and-later)
+    - [FiftyOne Enterprise v2.29+ Client IP Forwarding to CAS](#fiftyone-enterprise-v229-client-ip-forwarding-to-cas)
     - [FiftyOne Enterprise v2.26+ Compose Files Moved to `docker/`](#fiftyone-enterprise-v226-compose-files-moved-to-docker)
     - [FiftyOne Enterprise v2.26+ Invitations and Service Accounts](#fiftyone-enterprise-v226-invitations-and-service-accounts)
     - [FiftyOne Enterprise v2.25+ Activity Analytics](#fiftyone-enterprise-v225-activity-analytics)
@@ -108,6 +109,49 @@ quickstart  0.21.2
    ```
 
 <!-- bump-version: off -->
+
+#### FiftyOne Enterprise v2.29+ Client IP Forwarding to CAS
+
+FiftyOne Enterprise v2.29 uses the client's IP address
+when it limits repeated failed superuser authentication attempts
+to the Central Authentication Service (CAS).
+If you run nginx in front of FiftyOne Enterprise,
+make sure it forwards that address.
+
+If your configuration is based on
+[`example-nginx-site.conf`](../example-nginx-site.conf) or
+[`example-nginx-path-routing.conf`](../example-nginx-path-routing.conf),
+add the `X-Forwarded-For` line to the `/cas` location:
+
+```nginx
+location /cas {
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_pass http://teams-cas;
+}
+```
+
+Then check and reload nginx:
+
+```shell
+nginx -t && nginx -s reload
+```
+
+If nginx runs behind another load balancer or proxy,
+`$remote_addr` is that proxy's address,
+so all clients appear to share one IP address.
+Restore the client's address with nginx's
+[`real_ip` module](https://nginx.org/en/docs/http/ngx_http_realip_module.html).
+Add these lines to the `server` block,
+listing only the proxies you trust:
+
+```nginx
+set_real_ip_from 10.0.0.0/8; # replace with your load balancer's address range
+real_ip_header X-Forwarded-For;
+```
+
+If you use a different proxy,
+configure it to set `X-Forwarded-For` to the client's address on `/cas`,
+replacing any value the client sends.
 
 #### FiftyOne Enterprise v2.26+ Compose Files Moved to `docker/`
 
