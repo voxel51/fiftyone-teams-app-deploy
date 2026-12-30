@@ -262,6 +262,7 @@ for steps on how to add your license file.
   - [Proxies](#proxies)
   - [Secrets And Sensitive Data](#secrets-and-sensitive-data)
   - [Snapshot Archival](#snapshot-archival)
+  - [Delegated Operation Log Archival](#delegated-operation-log-archival)
   - [Storage Credentials and `FIFTYONE_ENCRYPTION_KEY`](#storage-credentials-and-fiftyone_encryption_key)
   - [Static Banner Configuration](#static-banner-configuration)
   - [Terms of Service, Privacy, and Imprint URLs](#terms-of-service-privacy-and-imprint-urls)
@@ -634,6 +635,18 @@ Supported locations are network mounted filesystems and cloud storage folders.
 Please refer to the
 [snapshot archival configuration documentation](https://github.com/voxel51/fiftyone-teams-app-deploy/blob/main/helm/docs/configuring-snapshot-archival.md)
 for configuring snapshot archival.
+
+### Delegated Operation Log Archival
+
+Delegated operation run logs are stored in MongoDB. After
+`apiSettings.env.FIFTYONE_DO_LOG_RETENTION_DAYS` (default `30`), `teams-api`
+archives them under the managed storage root (since v2.28), or deletes them
+when there is none. `apiSettings.env.FIFTYONE_DO_LOG_BUCKET_PATH` is deprecated,
+and takes precedence when set.
+
+Please refer to the
+[delegated operation log archival documentation](https://github.com/voxel51/fiftyone-teams-app-deploy/blob/main/helm/docs/configuring-do-log-archival.md)
+for configuring log archival.
 
 ### Storage Credentials and `FIFTYONE_ENCRYPTION_KEY`
 

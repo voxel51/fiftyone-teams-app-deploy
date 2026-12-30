@@ -198,33 +198,10 @@ See
 [Adding Shared Storage for FiftyOne Enterprise Plugins](./plugins-storage.md)
 for configuring persistent volumes and claims.
 
-Optionally, the delegated operation run logs may be
-uploaded to a network-mounted file system or cloud storage path
-available to this deployment.
-Logs are uploaded in the format
-`<configured_path>/do_logs/<YYYY>/<MM>/<DD>/<RUN_ID>.log`
-
-In `values.yaml`, set the environment variable
-`FIFTYONE_DELEGATED_OPERATION_LOG_PATH` in either:
-
-1. The template (applies to all instances):
-
-    ```yaml
-    delegatedOperatorJobTemplates:
-      template:
-        env:
-          FIFTYONE_DELEGATED_OPERATION_LOG_PATH: /your/path/
-    ```
-
-1. Or, per instance:
-
-    ```yaml
-    delegatedOperatorJobTemplates:
-      jobs:
-        teamsDoCpuDefaultK8s:
-          env:
-            FIFTYONE_DELEGATED_OPERATION_LOG_PATH: /your/path
-    ```
+Delegated operation run logs are stored in MongoDB and archived by
+`teams-api`. To keep logs after the retention period, see
+[Configuring Delegated Operation Log Archival](./configuring-do-log-archival.md).
+`FIFTYONE_DELEGATED_OPERATION_LOG_PATH` has no effect since v2.19.
 
 To use plugins with custom dependencies, build and use
 [Custom Plugins Images](../../docs/custom-plugins.md).
@@ -380,33 +357,10 @@ See
 [Adding Shared Storage for FiftyOne Enterprise Plugins](./plugins-storage.md)
 for configuring persistent volumes and claims.
 
-Optionally, the logs generated during running of a delegated operation may be
-uploaded to a network-mounted file system or cloud storage path
-available to this deployment.
-Logs are uploaded in the format
-`<configured_path>/do_logs/<YYYY>/<MM>/<DD>/<RUN_ID>.log`
-
-In `values.yaml`, set the environment variable
-`FIFTYONE_DELEGATED_OPERATION_LOG_PATH` in either:
-
-1. The template (applies to all instances):
-
-    ```yaml
-    delegatedOperatorDeployments:
-      template:
-        env:
-          FIFTYONE_DELEGATED_OPERATION_LOG_PATH: /your/path/
-    ```
-
-1. Or, per instance:
-
-    ```yaml
-    delegatedOperatorDeployments:
-      deployments:
-        teamsDo:
-          env:
-            FIFTYONE_DELEGATED_OPERATION_LOG_PATH: /your/path
-    ```
+Delegated operation run logs are stored in MongoDB and archived by
+`teams-api`. To keep logs after the retention period, see
+[Configuring Delegated Operation Log Archival](./configuring-do-log-archival.md).
+`FIFTYONE_DELEGATED_OPERATION_LOG_PATH` has no effect since v2.19.
 
 To use plugins with custom dependencies, build and use
 [Custom Plugins Images](../../docs/custom-plugins.md).
@@ -619,13 +573,10 @@ To enable this mode
     - `ReadWrite` permissions to the `teams-do` deployment
       at the `FIFTYONE_PLUGINS_DIR` path
 
-Optionally, the logs generated during running of a delegated operation can be
-uploaded to a network-mounted file system or cloud storage path that is
-available to this deployment. Logs are uploaded in the format
-`<configured_path>/do_logs/<YYYY>/<MM>/<DD>/<RUN_ID>.log`
-In `values.yaml`, set `configured_path`
-
-- `delegatedOperatorExecutorSettings.env.FIFTYONE_DELEGATED_OPERATION_LOG_PATH`
+Delegated operation run logs are stored in MongoDB and archived by
+`teams-api`. To keep logs after the retention period, see
+[Configuring Delegated Operation Log Archival](./configuring-do-log-archival.md).
+`FIFTYONE_DELEGATED_OPERATION_LOG_PATH` has no effect since v2.19.
 
 To use plugins with custom dependencies, build and use
 [Custom Plugins Images](../../docs/custom-plugins.md).
