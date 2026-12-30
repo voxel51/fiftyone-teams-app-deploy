@@ -1,0 +1,28 @@
+{{- if and .Values.voxel51ApiSettings.enabled .Values.voxel51ApiSettings.podDisruptionBudget.enabled }}
+{{- $s := .Values.voxel51ApiSettings }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "voxel51-api.name" . }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    app: {{ include "voxel51-api.name" . }}
+    {{- include "voxel51-api.labels" . | nindent 4 }}
+    {{- with $s.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- /* A zero is a real setting (maxUnavailable: 0 blocks every voluntary eviction), so test for unset rather than for truthiness. */}}
+  {{- $minAvailable := $s.podDisruptionBudget.minAvailable }}
+  {{- $maxUnavailable := $s.podDisruptionBudget.maxUnavailable }}
+  {{- if not (or (kindIs "invalid" $minAvailable) (eq (toString $minAvailable) "")) }}
+  minAvailable: {{ $minAvailable }}
+  {{- else if not (or (kindIs "invalid" $maxUnavailable) (eq (toString $maxUnavailable) "")) }}
+  maxUnavailable: {{ $maxUnavailable }}
+  {{- else }}
+  {{- fail "You must set either 'minAvailable' or 'maxUnavailable' for the PodDisruptionBudget." }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "voxel51-api.selectorLabels" . | nindent 6 }}
+{{- end }}

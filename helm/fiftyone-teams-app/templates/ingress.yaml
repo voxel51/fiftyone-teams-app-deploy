@@ -33,6 +33,18 @@ spec:
     - host: {{ .Values.teamsAppSettings.dnsName | quote }}
       http:
         paths:
+          {{- /* Listed first: ingress controllers that match in order (and
+                 the `/*` catch-all for teams-app) must see the more specific
+                 path before the default one. */}}
+          {{- if and .Values.voxel51ApiSettings.enabled .Values.voxel51ApiSettings.ingress.enabled }}
+          - path: {{ .Values.voxel51ApiSettings.ingress.path }}
+            pathType: {{ .Values.voxel51ApiSettings.ingress.pathType }}
+            backend:
+              service:
+                name: {{ include "voxel51-api.name" . }}
+                port:
+                  number: {{ .Values.voxel51ApiSettings.service.port }}
+          {{- end }}
           {{- if and .Values.ingress.paths (gt (len .Values.ingress.paths) 1) }}
           {{- range .Values.ingress.paths }}
           - path: {{ .path }}
