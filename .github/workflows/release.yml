@@ -75,7 +75,10 @@ jobs:
           CR_SKIP_EXISTING: false
         uses: helm/chart-releaser-action@v1.9.0
         with:
-          charts_dir: helm
+          # Always package the tagged chart.
+          # Without this, the action publishes only charts that changed since the newest tag,
+          # and it passes without publishing when it finds none.
+          charts: helm/fiftyone-teams-app
 
       - name: Upload README artifact
         uses: actions/upload-artifact@v7
