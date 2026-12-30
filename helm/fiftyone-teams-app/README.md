@@ -1308,6 +1308,7 @@ If pods show unhealthy states (e.g., `0/1`, `CrashLoopBackOff`, `Pending`):
 | voxel51ApiSettings.updateStrategy | object | `{"type":"RollingUpdate"}` | The strategy used to replace old pods with new ones for `voxel51-api`. [Reference][upgrade-strategies]. |
 | voxel51ApiSettings.volumeMounts | list | `[]` | Volume mounts for `voxel51-api`. [Reference][volumes]. |
 | voxel51ApiSettings.volumes | list | `[]` | Volumes for `voxel51-api`. [Reference][volumes]. |
+| workflowSettings.schedules.enabled | bool | `false` | Controls whether workflows can run on a schedule. When `true`, `teams-api` runs the sweep that fires the workflows *On Schedule* stage, posting each due tick to the in-cluster plugin server (`FIFTYONE_WORKFLOW_SCHEDULE_API_URI`: `teams-plugins` when `pluginsSettings.enabled`, otherwise `fiftyone-app`), and `fiftyone-app` and `teams-plugins` offer that stage (`FIFTYONE_WORKFLOW_SCHEDULE_ENABLED`). When `false`, the stage is not offered and nothing is swept. Requires `fiftyone-app`, `teams-api` and `teams-cas` images that include the feature. No additional secret is needed: each tick runs as the user who started the workflow. |
 
 <!-- markdownlint-enable MD060 -->
 
