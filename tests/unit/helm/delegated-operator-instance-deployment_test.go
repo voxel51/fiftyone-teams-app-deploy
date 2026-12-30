@@ -4506,9 +4506,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 5,
@@ -4532,9 +4532,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 5,
@@ -4559,9 +4559,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 5,
@@ -4577,9 +4577,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 5,
@@ -4607,9 +4607,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 10,
@@ -4625,9 +4625,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 10,
@@ -4657,9 +4657,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 15,
@@ -4675,9 +4675,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 30,
@@ -4710,9 +4710,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 15,
@@ -4728,9 +4728,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerLivenessP
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o liveness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 30,
@@ -4802,9 +4802,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 5,
@@ -4828,9 +4828,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 5,
@@ -4859,9 +4859,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 10,
@@ -4877,9 +4877,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 10,
@@ -4910,9 +4910,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 15,
@@ -4928,9 +4928,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 30,
@@ -4964,9 +4964,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 15,
@@ -4982,9 +4982,9 @@ func (s *deploymentDelegatedOperatorInstanceTemplateTest) TestContainerReadiness
 					expectedProbeJSON := `{
           "exec": {
               "command": [
-                "sh",
+                "python",
                 "-c",
-                "fiftyone delegated list --limit 1 -o readiness"
+                "import os, pymongo; pymongo.MongoClient(os.environ[\"FIFTYONE_DATABASE_URI\"], serverSelectionTimeoutMS=10000).admin.command(\"ping\")"
               ]
           },
           "failureThreshold": 30,

@@ -27,19 +27,29 @@ if [[ ${CURRENT_BRANCH} == "main" ]]; then
     --format="value(tags)" | tr ';' '\n' | grep -Ex '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
 else
   # Look for the .*-<sha> in GAR.
-  # Handles both x.x.x-sha-<sha> and x.x.x-rc-<sha> formats
+  # Handles both x.x.x-sha-<sha> and x.x.x-rc-<sha> formats.
+  # The publisher's `git rev-parse --short` grows with the repository and
+  # differs from a shallow clone's, so a tag matches when its SHA is any
+  # prefix (7 characters or more) of this commit's full SHA.
 
-  sha=$(git rev-parse --short HEAD)
+  full_sha=$(git rev-parse HEAD)
+  sha=${full_sha:0:7}
 
   log_info "Look for version \"${sha}\" in us-central1-docker.pkg.dev/computer-vision-team/helm-internal/internal-env" >&2
 
-  version=$(gcloud artifacts docker images list \
+  tags=$(gcloud artifacts docker images list \
     us-central1-docker.pkg.dev/computer-vision-team/helm-internal/internal-env \
     --include-tags \
-    --filter="tags ~ .*-${sha}\$" \
-    --format yaml \
-    --limit 1 |
-    yq ".tags[0]")
+    --filter="tags ~ -${sha}" \
+    --format="value(tags)" | tr ';' '\n')
+
+  for tag in ${tags}; do
+    tag_sha=${tag##*-}
+    if [[ ${tag} =~ -(sha|rc)-[0-9a-f]{7,}$ ]] && [[ ${full_sha} == "${tag_sha}"* ]]; then
+      version=${tag}
+      break
+    fi
+  done
 fi
 
 if [[ -z ${version} ]] || [[ ! ${version} =~ [0-9]+\.[0-9]+\.[0-9]+.* ]]; then
