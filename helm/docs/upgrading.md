@@ -103,7 +103,7 @@ quickstart  0.21.2
 
 1. [Upgrade to FiftyOne Enterprise version 2.27.2](#upgrading-from-previous-versions)
 1. Voxel51 recommends upgrading all FiftyOne Enterprise SDK users to FiftyOne Enterprise
-   version 2.27.2
+   version 2.27.1
     1. Log in to the FiftyOne Enterprise UI
     1. To obtain the CLI command to install the FiftyOne SDK associated with
       your FiftyOne Enterprise version, navigate to `Account > Install FiftyOne`
