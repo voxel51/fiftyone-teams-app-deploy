@@ -20,6 +20,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
+// The recommended SDK version isn't always the chart version.
+const sdkRecommendedVersion = "2.27.1"
+
 type deploymentTeamsAppTemplateTest struct {
 	suite.Suite
 	chartPath   string
@@ -424,10 +427,6 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
 	_, exists := cInfo["appVersion"]
 	s.True(exists, "failed to get app version from chart info")
 
-	// Get version from chart info
-	chartVersion, exists := cInfo["version"]
-	s.True(exists, "failed to get version from chart info")
-
 	testCases := []struct {
 		name     string
 		values   map[string]string
@@ -500,7 +499,7 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
             "name": "RECOIL_DUPLICATE_ATOM_KEY_CHECKING_ENABLED",
             "value": "false"
           }
-        ]`, chartVersion)
+        ]`, sdkRecommendedVersion)
 				var expectedEnvVars []corev1.EnvVar
 				err := json.Unmarshal([]byte(expectedEnvVarJSON), &expectedEnvVars)
 				s.NoError(err)
@@ -591,7 +590,7 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
               }
             }
           }
-        ]`, chartVersion)
+        ]`, sdkRecommendedVersion)
 				var expectedEnvVars []corev1.EnvVar
 				err := json.Unmarshal([]byte(expectedEnvVarJSON), &expectedEnvVars)
 				s.NoError(err)
@@ -669,7 +668,7 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
             "name": "RECOIL_DUPLICATE_ATOM_KEY_CHECKING_ENABLED",
             "value": "false"
           }
-        ]`, chartVersion)
+        ]`, sdkRecommendedVersion)
 				var expectedEnvVars []corev1.EnvVar
 				err := json.Unmarshal([]byte(expectedEnvVarJSON), &expectedEnvVars)
 				s.NoError(err)
@@ -746,7 +745,7 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
             "name": "RECOIL_DUPLICATE_ATOM_KEY_CHECKING_ENABLED",
             "value": "false"
           }
-        ]`, chartVersion)
+        ]`, sdkRecommendedVersion)
 				var expectedEnvVars []corev1.EnvVar
 				err := json.Unmarshal([]byte(expectedEnvVarJSON), &expectedEnvVars)
 				s.NoError(err)
@@ -822,7 +821,7 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
             "name": "RECOIL_DUPLICATE_ATOM_KEY_CHECKING_ENABLED",
             "value": "false"
           }
-        ]`, chartVersion)
+        ]`, sdkRecommendedVersion)
 				var expectedEnvVars []corev1.EnvVar
 				err := json.Unmarshal([]byte(expectedEnvVarJSON), &expectedEnvVars)
 				s.NoError(err)
@@ -898,7 +897,7 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
             "name": "RECOIL_DUPLICATE_ATOM_KEY_CHECKING_ENABLED",
             "value": "false"
           }
-        ]`, chartVersion)
+        ]`, sdkRecommendedVersion)
 				var expectedEnvVars []corev1.EnvVar
 				err := json.Unmarshal([]byte(expectedEnvVarJSON), &expectedEnvVars)
 				s.NoError(err)
@@ -974,7 +973,7 @@ func (s *deploymentTeamsAppTemplateTest) TestContainerEnv() {
             "name": "RECOIL_DUPLICATE_ATOM_KEY_CHECKING_ENABLED",
             "value": "false"
           }
-        ]`, chartVersion)
+        ]`, sdkRecommendedVersion)
 				var expectedEnvVars []corev1.EnvVar
 				err := json.Unmarshal([]byte(expectedEnvVarJSON), &expectedEnvVars)
 				s.NoError(err)

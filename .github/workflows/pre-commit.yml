@@ -16,27 +16,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Checkout voxel51/aloha-github-workflows
-        uses: actions/checkout@v7
-        with:
-          repository: voxel51/aloha-github-workflows
-          ref: main
-          token: ${{ secrets.ORG_RO_ALOHA_GITHUB_WORKFLOWS_FG_PAT }}
-          path: ./.github/actions/aloha-github-workflows
-      - name: Set generate-version-file action's path from remote to local
-        # Public repos cannot access private action repo without GitHub Enterprise
-        # Instead, we clone the private workflow directory and update the `asdf-install-and-cache/action.yml`
-        # file's reference to `voxel51/aloha-github-workflows/.github/actions/generate-version-file` with the local path.
-        shell: bash
-        run: |
-          sed -i \
-            's%voxel51/aloha-github-workflows/.github/actions/generate-version-file@main%./.github/actions/aloha-github-workflows/.github/actions/generate-version-file%' \
-            .github/actions/aloha-github-workflows/.github/actions/asdf-install-and-cache/action.yml
-      - uses: actions/setup-python@v7.1.0
-      - name: Temporary SQLite/LZMA - Install missing libraries
-        run: sudo apt install -y libsqlite3-dev libbz2-dev
-      - name: Install asdf & tools
-        uses: ./.github/actions/aloha-github-workflows/.github/actions/asdf-install-and-cache
+      - name: Set up tools
+        uses: ./.github/actions/setup-tools
       - name: Install helm plugins
         run: make helm-plugins
-      - uses: pre-commit/action@v3.0.1
+      - name: Cache the pre-commit hooks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.arch }}-${{ env.pythonLocation }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      # setup-tools removes python from .tool-versions in the checkout,
+      # so pre-commit's file checks must not see that change.
+      - name: Run pre-commit
+        run: |
+          git checkout -- .tool-versions
+          pre-commit run \
+            --all-files \
+            --show-diff-on-failure \
+            --color always

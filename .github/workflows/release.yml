@@ -37,7 +37,6 @@ jobs:
     needs: verify-tag
     uses: ./.github/workflows/test-docker-pulls.yml
     secrets:
-      ORG_RO_ALOHA_GITHUB_WORKFLOWS_FG_PAT: ${{ secrets.ORG_RO_ALOHA_GITHUB_WORKFLOWS_FG_PAT }}
       RO_DOCKERHUB_PAT: ${{ secrets.RO_DOCKERHUB_PAT }}
       RO_DOCKERHUB_USERNAME: ${{ secrets.RO_DOCKERHUB_USERNAME }}
 
@@ -45,15 +44,18 @@ jobs:
     needs: docker-pulls
     outputs:
       changed_charts: ${{ steps.chart_releaser.outputs.changed_charts }}
+    # Only `fiftyone-teams-app-*` tags can use this environment.
+    environment: public-chart
     permissions:
-      contents: write
-      id-token: write
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Saved credentials would override the token that chart-releaser pushes with.
+          persist-credentials: false
 
       - name: Configure Git
         run: |
@@ -61,25 +63,36 @@ jobs:
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
       - name: Install Helm
-        uses: azure/setup-helm@v5
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: 'latest'
+
+      - name: Create a token for the chart publishing app
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PUBLIC_CHART_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUBLIC_CHART_APP_PRIVATE_KEY }}
+          permission-contents: write
 
       - name: Run chart-releaser
         id: chart_releaser
         env:
-          CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+          CR_TOKEN: "${{ steps.app.outputs.token }}"
           # If you re-run a tag that already published,
           # GitHub returns a 422 error and the run fails.
           # Failing, instead of skipping,
           # keeps the internal charts in sync with the public chart.
           CR_SKIP_EXISTING: false
-        uses: helm/chart-releaser-action@v1.8.0
+        uses: helm/chart-releaser-action@92c6b97fa9f664492a2592e0d1d80bc6bf378957 # v1.9.0
         with:
-          charts_dir: helm
+          # Always package the tagged chart.
+          # Without this, the action publishes only charts that changed since the newest tag,
+          # and it passes without publishing when it finds none.
+          charts: helm/fiftyone-teams-app
 
       - name: Upload README artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: helm-fiftyone-ai-readme
           path: helm/fiftyone-teams-app/README.md
@@ -87,17 +100,25 @@ jobs:
   update-gh-pages:
     if: ${{ needs.release.outputs.changed_charts != '' }}
     needs: release
+    environment: public-chart
     permissions:
-      contents: write
-      id-token: write
+      contents: read
     runs-on: ubuntu-latest
     steps:
+      - name: Create a token for the chart publishing app
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PUBLIC_CHART_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PUBLIC_CHART_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: gh-pages
-          token: "${{ secrets.GITHUB_TOKEN }}"
+          token: "${{ steps.app.outputs.token }}"
 
       - name: Configure Git
         run: |
@@ -105,7 +126,7 @@ jobs:
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
       - name: Download README artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: helm-fiftyone-ai-readme
           path: helm-fiftyone-ai-readme
@@ -123,41 +144,6 @@ jobs:
             git commit -m "chore(release): Update README on helm.fiftyone.ai with contents from helm directory"
             git push origin gh-pages
           fi
-
-  update-chart-version:
-    if: ${{ needs.release.outputs.changed_charts != '' }}
-    needs: [release, update-gh-pages] # update-gh-pages is used only as a wait, not a strict dependency
-    permissions:
-      contents: write
-      id-token: write
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Get Chart Version
-        id: get-version
-        run: |
-          version=$(yq ".version" helm/fiftyone-teams-app/Chart.yaml)
-          echo "FIFTYONE_TEAMS_APP_DEPLOY_VERSION=${version}" >> "${GITHUB_ENV}"
-          echo "FIFTYONE_TEAMS_APP_DEPLOY_VERSION=${version}" >> "${GITHUB_OUTPUT}"
-
-      - name: Trigger Internal Chart Build by Release
-        uses: actions/github-script@v9
-        with:
-          github-token: ${{ secrets.WD_HCI_FG_PAT }}
-          script: |
-            const result = await github.rest.actions.createWorkflowDispatch({
-              owner: "${{ github.repository_owner }}",
-              repo: "${{ secrets.CROSS_REPOSITORY_REPOSITORY }}",
-              workflow_id: "${{ secrets.CROSS_REPOSITORY_WORKFLOW_2 }}",
-              ref: "main",
-              inputs: {
-                "fiftyone-teams-app-deploy-version": "${{ steps.get-version.outputs.FIFTYONE_TEAMS_APP_DEPLOY_VERSION }}"
-              }
-            })
 
   update-main:
     # Keeps main on the latest release.
