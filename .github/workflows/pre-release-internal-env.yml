@@ -18,10 +18,6 @@ on:
       CROSS_REPOSITORY_WORKFLOW:
         required: true
 
-  push:
-    branches:
-      - release/*
-
 jobs:
   check-chart-version:
     runs-on: ubuntu-latest
